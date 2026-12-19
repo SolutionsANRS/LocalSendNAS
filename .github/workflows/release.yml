@@ -185,7 +185,10 @@ jobs:
           $TOOL sign dist/manifest.json --key-env LSN_UPDATE_SIGNING_KEY > dist/manifest.json.sig
           # Never publish something the installed NAS would refuse.
           $TOOL verify dist/manifest.json dist/manifest.json.sig keys/update-signing.pub
+          # Copies without the version in the name: permanent "latest" download links.
+          for f in dist/LocalSendNAS-*-"$VERSION"-dsm*.spk; do cp "$f" "${f/-$VERSION-/-}"; done
           (cd dist && sha256sum *.spk manifest.json > SHA256SUMS)
+          bash scripts/release-notes.sh "$VERSION" "${{ github.repository }}" > release-notes.md
           cat dist/SHA256SUMS
       - name: Create the GitHub release
         env:
@@ -200,4 +203,4 @@ jobs:
             FLAGS="$FLAGS --verify-tag"
           fi
           gh release create "v$VERSION" dist/*.spk dist/manifest.json dist/manifest.json.sig dist/SHA256SUMS \
-            --title "LocalSendNAS $VERSION" --notes-file notes.md $FLAGS
+            --title "LocalSendNAS $VERSION" --notes-file release-notes.md $FLAGS

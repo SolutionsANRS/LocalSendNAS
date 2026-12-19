@@ -9,8 +9,17 @@
   Envoyez photos, vidéos et documents depuis l'application LocalSend officielle de n'importe quel appareil : ils arrivent directement sur le NAS.
 </p>
 
----
+<p align="center">
+  <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-armv7-dsm7.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20pour%20DS216-DSM%207-0e7c86?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger pour DS216 (DSM 7)" height="44"></a>
+  &nbsp;
+  <a href="docs/telecharger.md"><img src="https://img.shields.io/badge/Autres%20mod%C3%A8les-DSM%206.2%2C%20ARMv8%2C%20Intel%2FAMD-5a6b7b?style=for-the-badge&logo=synology&logoColor=white" alt="Autres modèles de NAS" height="44"></a>
+  &nbsp;
+  <a href="TUTORIEL.md"><img src="https://img.shields.io/badge/Tutoriel-pas%20%C3%A0%20pas-f59e0b?style=for-the-badge&logo=bookstack&logoColor=white" alt="Tutoriel pas à pas" height="44"></a>
+</p>
 
+<p align="center"><sub>Le bouton vert télécharge directement le fichier <code>.spk</code> de la dernière version (DS216, DS216j, DS218j, DS116… sous DSM 7). À installer dans DSM : <b>Centre de paquets → Installation manuelle</b>.</sub></p>
+
+---
 LocalSendNAS est un paquet Synology natif (SPK) : un seul programme de quelques mégaoctets, sans Docker, sans PC allumé, sans service en ligne. Le NAS apparaît dans la liste des appareils de LocalSend sur iPhone, Android, Windows, macOS et Linux, comme n'importe quel autre appareil du réseau local. **Les applications LocalSend ne sont pas modifiées.**
 
 ## Fonctionnalités
@@ -54,7 +63,7 @@ Le DSM 6.2 est pris en charge avec des limites, détaillées dans [docs/limitati
 > **Première fois ?** Suivez le [tutoriel pas à pas](TUTORIEL.md) : publication de la version sur GitHub, installation sur le NAS, mises à jour.
 
 
-1. Téléchargez le fichier `.spk` de votre architecture depuis la page **Releases** du dépôt (en cas de doute : [docs/installation.md](docs/installation.md#quelle-architecture)).
+1. Cliquez sur le bouton **Télécharger** en haut de cette page, ou choisissez votre modèle sur la [page de téléchargement](docs/telecharger.md).
 2. Dans DSM : **Centre de paquets → Installation manuelle** → choisissez le fichier.
 3. Ouvrez **LocalSendNAS** depuis le menu principal de DSM (ou `http://<ip-du-nas>:53380`) et suivez l'assistant de premier démarrage.
 4. Sur votre téléphone, ouvrez LocalSend : le NAS apparaît dans **Envoyer**.

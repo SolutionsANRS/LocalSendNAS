@@ -43,9 +43,13 @@ awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {p=1; next} /^## \[/ {p=0} p' CHANGE
 "$TOOL" manifest --version "$VERSION" --repo "$REPO" --dir "$DIST" --notes "$DIST/notes.md" > "$DIST/manifest.json"
 "$TOOL" sign "$DIST/manifest.json" --key-file "$KEY" > "$DIST/manifest.json.sig"
 "$TOOL" verify "$DIST/manifest.json" "$DIST/manifest.json.sig" keys/update-signing.pub
+# Same packages without the version in the name: permanent "latest" download
+# links (README, tutorial). Not listed in the manifest.
+for f in "$DIST"/LocalSendNAS-*-"$VERSION"-dsm*.spk; do cp "$f" "${f/-$VERSION-/-}"; done
 (cd "$DIST" && sha256sum *.spk manifest.json > SHA256SUMS)
+bash scripts/release-notes.sh "$VERSION" "$REPO" > "$DIST/release-notes.md"
 
 PRE=""; case "$VERSION" in *-*) PRE="--prerelease" ;; esac
 "$GH" release create "v$VERSION" "$DIST"/*.spk "$DIST/manifest.json" "$DIST/manifest.json.sig" "$DIST/SHA256SUMS" \
-    --title "LocalSendNAS $VERSION" --notes-file "$DIST/notes.md" --target "$(git rev-parse HEAD)" $PRE
+    --title "LocalSendNAS $VERSION" --notes-file "$DIST/release-notes.md" --target "$(git rev-parse HEAD)" $PRE
 echo "Publié : https://github.com/$REPO/releases/tag/v$VERSION"

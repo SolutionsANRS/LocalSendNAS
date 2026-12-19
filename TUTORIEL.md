@@ -1,5 +1,11 @@
 # Tutoriel : de GitHub à votre NAS, pas à pas
 
+> **Pressé ?** Téléchargez directement le fichier pour DS216 sous DSM 7, puis allez à l'étape [C2. Installer](#c2-installer) :
+>
+> <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-armv7-dsm7.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20pour%20DS216-DSM%207-0e7c86?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger pour DS216 (DSM 7)" height="40"></a>
+>
+> Autre modèle ou DSM 6.2 : [tous les boutons de téléchargement](docs/telecharger.md).
+
 Ce guide explique, dans l'ordre :
 
 - **A.** préparer le dépôt GitHub (une seule fois) ;
@@ -14,7 +20,7 @@ Aucune ligne de commande n'est nécessaire, sauf mention contraire : tout se fai
 
 ## Méthode la plus simple : publier depuis le PC de développement
 
-La version **1.0.0 est déjà publiée** dans **Releases** : vous pouvez passer directement à la partie **C** (installation sur le NAS).
+La version **1.0.0 est déjà publiée** : passez directement à la partie **[C. Installer sur le NAS](#c-installer-sur-le-nas)**. Le bouton de téléchargement s'y trouve.
 
 Pour les versions suivantes, le plus simple est de les publier depuis le PC qui contient la clé de signature (`D:\LocalSendNAS`), sans rien configurer sur GitHub :
 
@@ -68,18 +74,19 @@ Si une étape échoue (croix rouge), rien n'est publié. Cliquez sur l'étape en
 
 ## C. Installer sur le NAS
 
-### C1. Choisir le bon fichier
+### C1. Télécharger le fichier
 
-| Votre NAS | Fichier à télécharger |
-|---|---|
-| **DS216** (ou DS216j, DS218j, DS116…) sous **DSM 7** | `LocalSendNAS-armv7-1.0.0-dsm7.spk` |
-| Même NAS resté sous **DSM 6.2** | `LocalSendNAS-armv7-1.0.0-dsm6.spk` |
-| DS218, DS418, DS220j, DS223j… | `LocalSendNAS-aarch64-…` |
-| Modèle Intel ou AMD (« + », xs…) | `LocalSendNAS-x86_64-…` |
+Cliquez sur **un seul** bouton, celui de votre NAS. Le fichier `.spk` se télécharge directement sur votre ordinateur, dans le dossier **Téléchargements**.
 
-La version de DSM s'affiche dans **Panneau de configuration → Centre d'infos**. Le tableau complet est dans [docs/installation.md](docs/installation.md#quelle-architecture). Pas d'inquiétude en cas d'erreur : DSM refuse un paquet qui ne correspond pas.
+| Votre NAS | DSM 7 (le plus courant) | DSM 6.2 |
+|---|---|---|
+| **DS216**, DS216j, DS218j, DS116, DS416j… | <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-armv7-dsm7.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-DSM%207-0e7c86?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger ARMv7 DSM 7"></a> | <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-armv7-dsm6.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-DSM%206.2-5a6b7b?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger ARMv7 DSM 6.2"></a> |
+| DS218, DS418, DS118, DS220j, DS223j… | <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-aarch64-dsm7.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-DSM%207-0e7c86?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger ARMv8 DSM 7"></a> | <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-aarch64-dsm6.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-DSM%206.2-5a6b7b?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger ARMv8 DSM 6.2"></a> |
+| Intel / AMD : DS220+, DS920+, DS1621+… | <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-x86_64-dsm7.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-DSM%207-0e7c86?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger x86_64 DSM 7"></a> | <a href="https://github.com/SolutionsANRS/LocalSendNAS/releases/latest/download/LocalSendNAS-x86_64-dsm6.spk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-DSM%206.2-5a6b7b?style=for-the-badge&logo=synology&logoColor=white" alt="Télécharger x86_64 DSM 6.2"></a> |
 
-Téléchargez le fichier depuis la page **Releases** sur votre ordinateur.
+**Pour votre DS216** : si vous ne savez pas quelle version de DSM vous avez, regardez dans DSM, **Panneau de configuration → Centre d'infos**, ligne « Version de DSM ». Elle commence par 7 ou par 6.
+
+Un modèle absent du tableau ? Cherchez son processeur dans [docs/installation.md](docs/installation.md#quelle-architecture). Pas d'inquiétude en cas d'erreur : DSM refuse un paquet qui ne correspond pas.
 
 ### C2. Installer
 
