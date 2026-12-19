@@ -113,6 +113,6 @@ jobs:
           BIN=backend/target/${{ matrix.target }}/release/localsendnas
           case "${{ matrix.arch }}" in
             x86_64) "$BIN" version ;;
-            armv7) sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static >/dev/null && qemu-arm-static "$BIN" version ;;
-            aarch64) sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static >/dev/null && qemu-aarch64-static "$BIN" version ;;
+            armv7) sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user >/dev/null && qemu-arm "$BIN" version ;;
+            aarch64) sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user >/dev/null && qemu-aarch64 "$BIN" version ;;
           esac

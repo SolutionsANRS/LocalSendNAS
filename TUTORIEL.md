@@ -12,7 +12,21 @@ Aucune ligne de commande n'est nécessaire, sauf mention contraire : tout se fai
 
 ---
 
-## A. Préparer le dépôt GitHub (une seule fois)
+## Méthode la plus simple : publier depuis le PC de développement
+
+La version **1.0.0 est déjà publiée** dans **Releases** : vous pouvez passer directement à la partie **C** (installation sur le NAS).
+
+Pour les versions suivantes, le plus simple est de les publier depuis le PC qui contient la clé de signature (`D:\LocalSendNAS`), sans rien configurer sur GitHub :
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" scripts/release-local.sh
+```
+
+Ce script teste le code, fabrique les 6 paquets, signe le manifeste avec la clé locale (jamais envoyée sur GitHub) et publie la version. Il suffit d'avoir mis à jour le numéro de version et le CHANGELOG avant (partie E, étapes 1 et 2).
+
+Les parties A et B décrivent l'autre méthode : faire publier les versions par GitHub Actions, depuis n'importe où.
+
+## A. Préparer le dépôt GitHub (une seule fois, pour publier avec GitHub Actions)
 
 Les NAS n'installent que les mises à jour **signées** par votre clé. La clé publique est déjà dans le dépôt (`keys/update-signing.pub`). La **clé privée**, elle, n'est jamais publiée : il faut la confier à GitHub comme « secret », pour que GitHub puisse signer les versions.
 
