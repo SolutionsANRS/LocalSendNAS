@@ -22,6 +22,10 @@ pub fn routes() -> Router<App> {
         .route("/updates/package", get(package))
 }
 
+/// Package identifier: must equal `package=` in the SPK's INFO file, otherwise
+/// DSM does not see the feed entry as an update of the installed package.
+const PACKAGE_ID: &str = "localsendnas";
+
 pub fn pkgsrc_routes() -> Router<App> {
     Router::new()
         .route("/pkgsrc", get(pkgsrc).post(pkgsrc))
@@ -140,7 +144,7 @@ async fn pkgsrc(State(app): State<App>, headers: HeaderMap) -> Json<Value> {
     let changelog: String = staged.notes.chars().take(4000).collect();
     Json(json!({
         "packages": [{
-            "package": "LocalSendNAS",
+            "package": PACKAGE_ID,
             "version": syno_version,
             "dname": "LocalSendNAS",
             "desc": "Serveur de réception LocalSend permanent pour votre NAS.",
@@ -171,7 +175,7 @@ async fn pkgsrc(State(app): State<App>, headers: HeaderMap) -> Json<Value> {
             "type": 0,
             "silent_install": false,
             "silent_uninstall": false,
-            "silent_upgrade": false,
+            "silent_upgrade": true,
             "auto_upgrade_from": null,
         }],
         "keyrings": [],
@@ -195,4 +199,14 @@ async fn pkgsrc_download(State(app): State<App>, Path(file): Path<String>) -> Ap
         return Err(ApiError::not_found());
     }
     send_staged(&app).await
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn feed_matches_the_spk_info() {
+        let script = include_str!("../../../scripts/build-spk.sh");
+        assert!(script.contains(&format!(r#"package=\"{}\""#, super::PACKAGE_ID)));
+        assert!(script.contains(r#"silent_upgrade=\"yes\""#));
+    }
 }
