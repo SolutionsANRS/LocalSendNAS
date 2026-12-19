@@ -38,7 +38,7 @@ Sur un DS216 (Armada 385, 2 cœurs à 1,8 GHz, 1 Go de RAM), il faudra mesurer :
 | Mémoire pendant un transfert | Même commande, toutes les secondes, pendant l'envoi d'une vidéo de plus de 1 Go |
 | Débit en HTTPS | Envoi d'un fichier de 1 Go depuis un PC en Ethernet (application LocalSend, ou `tests/localsend-send.sh`), durée affichée dans Transferts |
 | Charge CPU | `top -p $(pidof localsendnas)` pendant le transfert |
-| Débit en HTTP | Même chose avec **Paramètres → Réseau → Protocole : HTTP** (pour comparer le coût du chiffrement) |
+| Débit en HTTP | Même chose avec **Paramètres → Réseau et LocalSend → Protocole : HTTP** (pour comparer le coût du chiffrement) |
 | Génération de miniatures | Galerie de 500 photos, temps d'affichage complet, CPU |
 
 Sur les processeurs ARM sans accélération AES, le chiffrement TLS limite probablement le débit. Le protocole HTTP, si l'application LocalSend l'accepte, est l'alternative sur un réseau de confiance. C'est une hypothèse à confirmer par la mesure.

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Check, HardDrive } from 'lucide-react'
+import { HardDrive } from 'lucide-react'
 import { get, post, setCsrf } from '../api'
 import { setLang, t, useLang } from '../i18n'
 import { bytes } from '../format'
+import { Ring } from '../components/Ring'
 import { CodeInput, isCode } from '../components/CodeInput'
 import { ErrorBox, Loading, Spinner, Switch } from '../components/ui'
 
@@ -80,24 +81,24 @@ export default function Setup({ onDone }: { onDone: () => void }) {
     <div className="auth-page">
       <div className="setup-card">
         <div className="setup-head">
-          <img src="/logo.svg" alt="" width={56} height={56} />
-          <div>
-            <h1>{t('setup.title')}</h1>
-            <p className="muted">{t('setup.intro')}</p>
+          <div className="setup-top">
+            <Ring progress={null} size={60} />
+            <div className="seg">
+              <button className={l === 'fr' ? 'on' : ''} onClick={() => setLang('fr')}>FR</button>
+              <button className={l === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
+            </div>
           </div>
-          <div className="seg">
-            <button className={l === 'fr' ? 'on' : ''} onClick={() => setLang('fr')}>FR</button>
-            <button className={l === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
-          </div>
+          <h1>{step === 0 ? t('setup.title') : steps[step]}</h1>
+          {step === 0 && <p className="muted">{t('setup.intro')}</p>}
         </div>
-        <ol className="stepper">
-          {steps.map((s, i) => (
-            <li key={s} className={i === step ? 'current' : i < step ? 'done' : ''}>
-              <span>{i < step ? <Check size={14} /> : i + 1}</span>
-              {s}
-            </li>
-          ))}
-        </ol>
+        <div className="stepper">
+          <ol aria-hidden="true">
+            {steps.map((s, i) => (
+              <li key={s} className={i <= step ? 'done' : ''} />
+            ))}
+          </ol>
+          <span className="muted small-text">{t('setup.step', { n: step + 1, total: steps.length })}</span>
+        </div>
 
         {step === 0 && (
           <div className="form-grid">
@@ -123,10 +124,12 @@ export default function Setup({ onDone }: { onDone: () => void }) {
               <div className="volume-list">
                 {info.volumes.map((v) => (
                   <button key={v.path} className={f.receive_folder.startsWith(v.path) ? 'volume on' : 'volume'} onClick={() => set('receive_folder', v.path.replace(/[\\/]$/, '') + (v.path.includes('\\') ? '\\' : '/') + 'LocalSend')}>
-                    <HardDrive size={18} />
-                    <strong>{v.name}</strong>
-                    <span className="muted small-text">
-                      {bytes(v.available)} {t('dash.free')} / {bytes(v.total)}
+                    <HardDrive size={20} />
+                    <span className="row-text">
+                      <strong>{v.name}</strong>
+                      <span className="muted small-text">
+                        {bytes(v.available)} {t('dash.free')} / {bytes(v.total)}
+                      </span>
                     </span>
                   </button>
                 ))}

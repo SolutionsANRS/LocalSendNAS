@@ -1,6 +1,8 @@
 import { ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronRight, Folder, HardDrive, Info, Loader2, X, XCircle } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { CheckCircle2, ChevronRight, Folder, HardDrive, Info, Loader2, X, XCircle } from 'lucide-react'
 import { get, q } from '../api'
+import { useCompact, useOverlay } from '../hooks'
 import { t } from '../i18n'
 
 // ------------------------------------------------------------ data hook
@@ -67,28 +69,106 @@ export function Toasts() {
 
 // ------------------------------------------------------------ modal
 
-export function Modal({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+/** Dialog: a sheet rising from the bottom on phones, a centred window on wide screens. */
+export function Modal({ title, onClose, children, footer, wide, alert }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; alert?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
+  useOverlay(onClose)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', k)
-    ref.current?.querySelector<HTMLElement>('input,select,textarea,button.primary')?.focus()
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" ref={ref}>
-        <div className="modal-head">
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus()
+  }, [])
+  // Dragging the header down closes the sheet.
+  const drag = useRef<number | null>(null)
+  const move = (y: number) => {
+    if (drag.current !== null && ref.current) ref.current.style.transform = `translateY(${Math.max(0, y - drag.current)}px)`
+  }
+  const drop = (y: number) => {
+    if (drag.current === null || !ref.current) return
+    ref.current.style.transform = ''
+    if (y - drag.current > 90) onClose()
+    drag.current = null
+  }
+  return createPortal(
+    <div className={`modal-backdrop ${alert ? 'is-alert' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} ref={ref}>
+        <div className="modal-head" onTouchStart={(e) => !alert && (drag.current = e.touches[0].clientY)} onTouchMove={(e) => move(e.touches[0].clientY)} onTouchEnd={(e) => drop(e.changedTouches[0].clientY)}>
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('c.close')}>
-            <X size={18} />
-          </button>
+          {!alert && (
+            <button className="icon-btn close" onClick={onClose} aria-label={t('c.close')}>
+              <X size={20} />
+            </button>
+          )}
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
+}
+
+// ------------------------------------------------------------ action menu
+
+export type Action = { icon: ReactNode; label: string; run: () => void; danger?: boolean; accent?: boolean } | null
+
+/** List of actions: a sheet on phones, a pop-up menu at the pointer on wide screens. */
+export function ActionMenu({ at, title, actions, onClose }: { at: { x: number; y: number }; title?: string; actions: (Action | false | undefined)[]; onClose: () => void }) {
+  const compact = useCompact()
+  const ref = useRef<HTMLDivElement>(null)
+  useOverlay(onClose)
+  useEffect(() => {
+    ref.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [])
+  const list = actions.filter((a) => a !== false && a !== undefined) as Action[]
+  const height = list.length * 38 + 16
+  const style = compact ? undefined : { left: Math.max(8, Math.min(at.x, window.innerWidth - 300)), top: Math.max(8, Math.min(at.y, window.innerHeight - height)) }
+  return createPortal(
+    <div className={`menu-backdrop ${compact ? 'sheet' : ''}`} onClick={(e) => e.target === e.currentTarget && onClose()} onContextMenu={(e) => { e.preventDefault(); onClose() }}>
+      <div className="menu" role="menu" style={style} ref={ref}>
+        {compact && title && <div className="menu-title">{title}</div>}
+        {list.map((a, i) =>
+          a === null ? (
+            <hr key={i} />
+          ) : (
+            <button key={i} role="menuitem" className={a.danger ? 'is-danger' : a.accent ? 'is-accent' : ''} onClick={() => { onClose(); a.run() }}>
+              {a.icon}
+              <span>{a.label}</span>
+            </button>
+          ),
+        )}
+        {compact && (
+          <button className="menu-cancel" onClick={onClose}>
+            {t('c.cancel')}
+          </button>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** Puts a page's own buttons in the top bar. */
+export function PageActions({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  useEffect(() => setHost(document.getElementById('page-actions')), [])
+  return host && createPortal(children, host)
+}
+
+/** One line of a grouped list. */
+export function Row({ icon, title, sub, value, onClick, href, tone, chevron }: { icon?: ReactNode; title: ReactNode; sub?: ReactNode; value?: ReactNode; onClick?: () => void; href?: string; tone?: string; chevron?: boolean }) {
+  const body = (
+    <>
+      {icon && <span className={`row-icon ${tone ?? ''}`}>{icon}</span>}
+      <span className="row-text">
+        <span className="row-title">{title}</span>
+        {sub && <span className="row-sub">{sub}</span>}
+      </span>
+      {value !== undefined && <span className="row-value">{value}</span>}
+      {(href || chevron) && <ChevronRight size={18} className="row-chevron" aria-hidden="true" />}
+    </>
+  )
+  if (href) return <a className="row" href={href}>{body}</a>
+  if (onClick) return <button className="row" onClick={onClick}>{body}</button>
+  return <div className="row">{body}</div>
 }
 
 // ------------------------------------------------------------ confirm
@@ -118,6 +198,7 @@ export function ConfirmHost() {
   }
   return (
     <Modal
+      alert
       title={req.title}
       onClose={() => done(false)}
       footer={
@@ -129,10 +210,7 @@ export function ConfirmHost() {
         </>
       }
     >
-      <div className="confirm-text">
-        {req.danger && <AlertTriangle className="warn-icon" size={22} />}
-        <div>{req.text}</div>
-      </div>
+      {req.text}
     </Modal>
   )
 }
@@ -193,7 +271,7 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
       <XCircle size={18} />
       <span>{error}</span>
       {onRetry && (
-        <button className="small" onClick={onRetry}>
+        <button onClick={onRetry}>
           {t('c.refresh')}
         </button>
       )}
@@ -239,20 +317,6 @@ export function Empty({ icon, children }: { icon?: ReactNode; children: ReactNod
   )
 }
 
-export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <section className={`card ${className ?? ''}`}>
-      {(title || actions) && (
-        <div className="card-head">
-          {title && <h3>{title}</h3>}
-          {actions && <div className="card-actions">{actions}</div>}
-        </div>
-      )}
-      {children}
-    </section>
-  )
-}
-
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; disabled?: boolean }) {
   return (
     <label className={`switch ${disabled ? 'disabled' : ''}`}>
@@ -265,22 +329,28 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
   )
 }
 
-export function CopyText({ text }: { text: string }) {
+export function CopyText({ text, label }: { text: string; label?: string }) {
   const [ok, setOk] = useState(false)
   return (
     <button
-      className="small ghost"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text)
           setOk(true)
           setTimeout(() => setOk(false), 1500)
         } catch {
-          /* clipboard unavailable over http */
+          // The clipboard API needs HTTPS: fall back to a temporary field.
+          const a = document.createElement('textarea')
+          a.value = text
+          ;(document.querySelector('.modal-body') ?? document.body).appendChild(a)
+          a.select()
+          setOk(document.execCommand('copy'))
+          a.remove()
+          setTimeout(() => setOk(false), 1500)
         }
       }}
     >
-      {ok ? t('c.copied') : t('c.copy')}
+      {ok ? t('c.copied') : label ?? t('c.copy')}
     </button>
   )
 }
@@ -289,9 +359,13 @@ export function CopyText({ text }: { text: string }) {
 
 type Entry = { name: string; path: string; is_dir: boolean }
 
-export function FolderPicker({ value, onChange, allowCreate }: { value: string; onChange: (p: string) => void; allowCreate?: boolean }) {
+export function FolderPicker({ value, onChange }: { value: string; onChange: (p: string) => void }) {
   const [roots, setRoots] = useState<{ path: string; name: string }[]>([])
-  const [dir, setDir] = useState<string | null>(null)
+  const [dir, setDirOnly] = useState<string | null>(null)
+  const setDir = (p: string | null) => {
+    setDirOnly(p)
+    if (p) onChange(p)
+  }
   const [items, setItems] = useState<Entry[]>([])
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
@@ -344,32 +418,21 @@ export function FolderPicker({ value, onChange, allowCreate }: { value: string; 
           {!dir &&
             roots.map((r) => (
               <li key={r.path}>
-                <button onClick={() => setDir(r.path)} onDoubleClick={() => onChange(r.path)}>
-                  <HardDrive size={16} /> {r.name} <span className="muted">{r.path}</span>
+                <button onClick={() => setDir(r.path)}>
+                  <HardDrive size={18} /> <span className="ellipsis">{r.name}</span> <ChevronRight size={16} className="row-chevron" />
                 </button>
               </li>
             ))}
           {dir &&
             items.map((i) => (
               <li key={i.path}>
-                <button className={value === i.path ? 'selected' : ''} onClick={() => onChange(i.path)} onDoubleClick={() => setDir(i.path)}>
-                  <Folder size={16} /> {i.name}
-                </button>
-                <button className="icon-btn" onClick={() => setDir(i.path)} aria-label={t('c.open')}>
-                  <ChevronRight size={16} />
+                <button onClick={() => setDir(i.path)}>
+                  <Folder size={18} className="ic-folder" /> <span className="ellipsis">{i.name}</span> <ChevronRight size={16} className="row-chevron" />
                 </button>
               </li>
             ))}
           {dir && items.length === 0 && <li className="muted small-text">{t('ex.empty')}</li>}
         </ul>
-        {dir && (
-          <div className="picker-actions">
-            <button className="small" onClick={() => onChange(dir)}>
-              {t('c.select')} « {dir.split(/[\\/]/).pop()} »
-            </button>
-            {allowCreate && <span className="muted small-text">{t('dest.createFolder')}</span>}
-          </div>
-        )}
       </div>
     </div>
   )

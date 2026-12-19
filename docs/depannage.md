@@ -1,6 +1,6 @@
 # Dépannage
 
-Commencez par la page **Journaux et diagnostics** de l'interface. Elle indique :
+Commencez par la page **Paramètres → Diagnostics** de l'interface. Elle indique :
 
 - l'état du multicast et les interfaces réseau utilisées ;
 - les ports de chaque destination, leurs permissions d'écriture et les erreurs récentes ;
@@ -13,7 +13,7 @@ Le bouton **Exporter les diagnostics (ZIP)** produit une archive sans mot de pas
 1. **Même réseau** : le téléphone doit être sur le Wi-Fi du même réseau local que le NAS, et pas sur un réseau « invités ».
 2. **Destination à l'écoute** : la page Destinations doit afficher « À l'écoute ». Si elle affiche « Port … indisponible », un autre programme utilise ce port : choisissez-en un autre dans **Modifier → Général → Port**.
 3. **Pare-feu DSM** : autorisez les applications **LocalSend** et **LocalSendNAS (web)** (voir [installation.md](installation.md#pare-feu)).
-4. **Multicast bloqué** : l'isolation des clients Wi-Fi, certains systèmes maillés ou des VLAN séparés bloquent le multicast. Dans **Diagnostics → Multicast**, « Annonces reçues » doit augmenter quand LocalSend est ouvert sur un téléphone. Si ce n'est pas le cas :
+4. **Multicast bloqué** : l'isolation des clients Wi-Fi, certains systèmes maillés ou des VLAN séparés bloquent le multicast. Dans **Diagnostics → Réseau et LocalSend**, « Annonces reçues » doit augmenter quand LocalSend est ouvert sur un téléphone. Si ce n'est pas le cas :
    - désactivez l'isolation des clients sur le point d'accès ;
    - ou, dans LocalSend, ajoutez l'appareil manuellement par l'adresse IP du NAS et le port de la destination.
 5. Dans LocalSend, actualisez la liste (glisser vers le bas) : la découverte peut prendre quelques secondes.
@@ -26,8 +26,8 @@ Le message de LocalSend et l'historique des **Transferts** indiquent la cause :
 | Cause | Solution |
 |---|---|
 | PIN requis / incorrect | Saisir le PIN de la destination. Après 3 erreurs, attendre 5 minutes |
-| Appareil bloqué ou non autorisé | **Appareils autorisés** : changer le niveau de confiance ; **Destinations → Sécurité** : liste des appareils autorisés |
-| Type ou taille refusé | **Destinations → Règles** |
+| Appareil bloqué ou non autorisé | **Paramètres → Appareils** : changer le niveau de confiance ; **Destinations → Sécurité** : liste des appareils autorisés |
+| Type ou taille refusé | **Destinations → Règles de réception** |
 | Quota atteint, espace insuffisant | Libérer de l'espace ou relever le quota (LocalSendNAS garde 256 Mo de marge sur le volume) |
 | Occupé (trop de transferts simultanés) | Attendre, ou augmenter la limite dans **Paramètres → Réception** |
 | Refusé par l'administrateur / délai dépassé | Validation manuelle non faite dans le délai (10 minutes par défaut) |

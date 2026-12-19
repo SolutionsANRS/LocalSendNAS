@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { FolderInput, FolderOpen, FolderPlus, Image as ImageIcon, Play, X } from 'lucide-react'
-import { get, post, q } from '../api'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Download, FolderInput, FolderOpen, FolderPlus, Image as ImageIcon, Play, Trash2, X } from 'lucide-react'
+import { get, on, post, q } from '../api'
 import { locale } from '../format'
 import { t } from '../i18n'
 import { navigate } from '../router'
-import { Empty, ErrorBox, Loading, Modal, Spinner, toast, toastError } from '../components/ui'
+import { Empty, ErrorBox, Loading, Modal, PageActions, Spinner, toast, toastError } from '../components/ui'
+import { deletePaths, downloadPaths } from '../components/fileActions'
 import { Viewer, ViewItem } from '../components/Viewer'
 
 type Item = ViewItem & { id: number; mime: string; destination_id: string; exists: boolean }
@@ -26,10 +27,15 @@ export default function Media() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [selecting, setSelecting] = useState(false)
   const [viewer, setViewer] = useState<number | null>(null)
   const [moveOpen, setMoveOpen] = useState(false)
   const { data: dests } = useDests()
 
+  const stop = () => {
+    setSelected(new Set())
+    setSelecting(false)
+  }
   const load = async (append = false) => {
     setLoading(true)
     try {
@@ -45,10 +51,30 @@ export default function Media() {
     }
   }
   useEffect(() => {
-    setSelected(new Set())
+    stop()
     load(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, dest, month])
+
+  // New photos and finished operations appear by themselves.
+  const reload = useRef(() => {})
+  reload.current = () => void (items.length <= 120 && load(false))
+  useEffect(() => {
+    const offs = [on('transfer_update', () => reload.current()), on('job', (j) => j.status !== 'running' && reload.current())]
+    return () => offs.forEach((o) => o())
+  }, [])
+
+  // Load the next page when the end of this one comes near.
+  const end = useRef<HTMLDivElement>(null)
+  const more = !!data && items.length < data.total
+  const next = useRef(() => {})
+  next.current = () => void (!loading && load(true))
+  useEffect(() => {
+    if (!more || !end.current) return
+    const o = new IntersectionObserver((e) => e[0].isIntersecting && next.current(), { rootMargin: '600px' })
+    o.observe(end.current)
+    return () => o.disconnect()
+  }, [more, items.length])
 
   const groups = useMemo(() => {
     const g: { key: string; items: { item: Item; index: number }[] }[] = []
@@ -66,52 +92,69 @@ export default function Media() {
     setSelected(n)
   }
 
+  const chosen = items.filter((i) => selected.has(i.id))
+  const forget = (paths: string[]) => setItems((l) => l.map((i) => (paths.includes(i.path) ? { ...i, exists: false } : i)))
+  const remove = async () => {
+    const paths = chosen.map((i) => i.path)
+    if (!(await deletePaths(paths))) return
+    forget(paths)
+    stop()
+  }
+
   if (error) return <ErrorBox error={error} onRetry={() => load(false)} />
   if (!data) return <Loading />
   const visible = items.filter((i) => i.exists)
 
   return (
     <div className="stack">
+      <PageActions>
+        {visible.length > 0 && <button onClick={() => (selecting ? stop() : setSelecting(true))}>{selecting ? t('c.done') : t('c.selectMode')}</button>}
+      </PageActions>
       <div className="filters">
         <div className="seg">
-          <button className={kind === '' ? 'on' : ''} onClick={() => setKind('')}>
-            {t('media.all')}
-          </button>
-          <button className={kind === 'image' ? 'on' : ''} onClick={() => setKind('image')}>
-            {t('media.photos')}
-          </button>
-          <button className={kind === 'video' ? 'on' : ''} onClick={() => setKind('video')}>
-            {t('media.videos')}
-          </button>
+          {[
+            ['', 'media.all'],
+            ['image', 'media.photos'],
+            ['video', 'media.videos'],
+          ].map(([k, label]) => (
+            <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>
+              {t(label)}
+            </button>
+          ))}
         </div>
-        <select value={dest} onChange={(e) => setDest(e.target.value)}>
-          <option value="">{t('dash.allDest')}</option>
-          {dests?.map((d) => (
-            <option key={d.destination_id} value={d.destination_id}>
-              {d.alias}
-            </option>
-          ))}
-        </select>
-        <select value={month} onChange={(e) => setMonth(e.target.value)}>
-          <option value="">{t('c.all')}</option>
-          {data.months.map((m) => (
-            <option key={m.month} value={m.month}>
-              {monthLabel(m.month)} ({m.count})
-            </option>
-          ))}
-        </select>
-        <span className="spacer" />
-        <span className="muted small-text">{data.total}</span>
+        <div className="pair">
+          <select value={month} aria-label={t('c.date')} onChange={(e) => setMonth(e.target.value)}>
+            <option value="">{t('c.all.dates')}</option>
+            {data.months.map((m) => (
+              <option key={m.month} value={m.month}>
+                {monthLabel(m.month)} ({m.count})
+              </option>
+            ))}
+          </select>
+          <select value={dest} aria-label={t('tr.destination')} onChange={(e) => setDest(e.target.value)}>
+            <option value="">{t('dash.allDest')}</option>
+            {dests?.map((d) => (
+              <option key={d.destination_id} value={d.destination_id}>
+                {d.alias}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {selected.size > 0 && (
-        <div className="selection-bar">
-          <span>{t('ex.selected', { n: selected.size })}</span>
-          <button className="small" onClick={() => setMoveOpen(true)}>
-            <FolderInput size={14} /> {t('media.moveTo')}
+        <div className="selection-bar" role="toolbar" aria-label={t('ex.selected', { n: selected.size })}>
+          <button onClick={() => downloadPaths(chosen)}>
+            <Download size={20} /> {t('c.download')}
           </button>
-          <button className="icon-btn" onClick={() => setSelected(new Set())}>
-            <X size={16} />
+          <button onClick={() => setMoveOpen(true)}>
+            <FolderInput size={20} /> {t('ex.move')}
+          </button>
+          <button className="is-danger" onClick={remove}>
+            <Trash2 size={20} /> {t('c.delete')}
+          </button>
+          <button onClick={stop}>
+            <X size={20} /> {t('ex.selected', { n: selected.size })}
           </button>
         </div>
       )}
@@ -125,30 +168,28 @@ export default function Media() {
             {g.items
               .filter(({ item }) => item.exists)
               .map(({ item }) => (
-                <div key={item.id} className={`media-tile ${selected.has(item.id) ? 'selected' : ''}`} onClick={() => setViewer(visible.findIndex((v) => v.id === item.id))}>
-                  <img src={'/api/fs/thumb' + q({ path: item.path })} alt={item.name} loading="lazy" decoding="async" onError={(e) => ((e.target as HTMLImageElement).classList.add('broken'))} />
-                  {item.kind === 'video' || item.mime?.startsWith('video/') ? (
+                <button
+                  key={item.id}
+                  className={`media-tile ${selected.has(item.id) ? 'selected' : ''}`}
+                  aria-label={item.name}
+                  aria-pressed={selecting ? selected.has(item.id) : undefined}
+                  onClick={() => (selecting ? toggle(item.id) : setViewer(visible.findIndex((v) => v.id === item.id)))}
+                >
+                  <img src={'/api/fs/thumb' + q({ path: item.path })} alt="" loading="lazy" decoding="async" onError={(e) => (e.target as HTMLImageElement).classList.add('broken')} />
+                  {item.mime?.startsWith('video/') && (
                     <span className="media-badge">
                       <Play size={14} />
                     </span>
-                  ) : null}
-                  <input
-                    type="checkbox"
-                    className="tile-check"
-                    checked={selected.has(item.id)}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={() => toggle(item.id)}
-                    aria-label={item.name}
-                  />
-                  <span className="media-name">{item.name}</span>
-                </div>
+                  )}
+                  {selecting && <input type="checkbox" className="tile-check" checked={selected.has(item.id)} readOnly tabIndex={-1} aria-hidden="true" />}
+                </button>
               ))}
           </div>
         </section>
       ))}
 
-      {items.length < data.total && (
-        <div className="center">
+      {more && (
+        <div className="center" ref={end}>
           <button onClick={() => load(true)} disabled={loading}>
             {loading && <Spinner />} {t('c.more')}
           </button>
@@ -161,15 +202,15 @@ export default function Media() {
           index={viewer}
           onIndex={setViewer}
           onClose={() => setViewer(null)}
+          onDeleted={(p) => forget([p])}
         />
       )}
       {moveOpen && (
         <MoveToAlbum
-          paths={items.filter((i) => selected.has(i.id)).map((i) => i.path)}
+          paths={chosen.map((i) => i.path)}
           onClose={() => setMoveOpen(false)}
           onDone={() => {
-            setSelected(new Set())
-            setTimeout(() => load(false), 1200)
+            stop()
           }}
         />
       )}
@@ -260,12 +301,12 @@ function MoveToAlbum({ paths, onClose, onDone }: { paths: string[]; onClose: () 
             ))}
           </select>
           <input value={newName} placeholder={t('media.albumName')} onChange={(e) => setNewName(e.target.value)} />
-          <button className="small" onClick={create} disabled={!newName.trim() || !parent}>
+          <button onClick={create} disabled={!newName.trim() || !parent}>
             <FolderPlus size={14} /> {t('c.create')}
           </button>
         </div>
       </div>
-      <button className="link" onClick={() => navigate('explorer', { path: target || data?.[0]?.path || '' })}>
+      <button className="plain" onClick={() => navigate('explorer', { path: target || data?.[0]?.path || '' })}>
         {t('media.browse')}
       </button>
     </Modal>

@@ -11,13 +11,20 @@ function Color([string]$hex, [int]$alpha = 255) {
     return [System.Drawing.Color]::FromArgb($alpha, $c.R, $c.G, $c.B)
 }
 
-function Save-Logo([int]$size, [string[]]$outs) {
+# $fill: share of the image used by the logo, on a white background (home screen icons).
+function Save-Logo([int]$size, [string[]]$outs, [double]$fill = 0) {
     $bmp = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'
     $g.PixelOffsetMode = 'HighQuality'
     $g.Clear([System.Drawing.Color]::Transparent)
     $s = $size / 256.0
+    if ($fill -gt 0) {
+        $g.Clear([System.Drawing.Color]::White)
+        $m = [single]($size * (1 - $fill) / 2)
+        $g.TranslateTransform($m, $m)
+        $s = $s * $fill
+    }
     $g.ScaleTransform($s, $s)
 
     $teal = New-Object System.Drawing.Pen (Color '#008080'), 18
@@ -45,6 +52,7 @@ function Save-Logo([int]$size, [string[]]$outs) {
 
 Save-Logo 256 @('frontend/public/logo-256.png', 'assets/logo-256.png', 'packaging/synology/PACKAGE_ICON_256.PNG')
 Save-Logo 192 @('frontend/public/logo-192.png')
+foreach ($n in 180, 192, 512) { Save-Logo $n @("frontend/public/app-icon-$n.png") 0.82 }
 # DSM 7 package icon is 64x64, DSM 6.2 uses 72x72 (build-spk.sh picks the right one).
 Save-Logo 72 @('packaging/synology/PACKAGE_ICON_72.PNG')
 Save-Logo 64 @('packaging/synology/PACKAGE_ICON_64.PNG')

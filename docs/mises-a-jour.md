@@ -2,7 +2,7 @@
 
 ## Source
 
-Les mises à jour viennent **uniquement** des GitHub Releases du dépôt configuré dans **Paramètres → Mises à jour → Dépôt GitHub** (format `propriétaire/dépôt`). Les paquets publiés par la CI ont pour valeur par défaut le dépôt d'où ils ont été construits.
+Les mises à jour viennent **uniquement** des GitHub Releases du dépôt configuré dans **Paramètres → Recherche de mises à jour → Dépôt GitHub** (format `propriétaire/dépôt`). Les paquets publiés par la CI ont pour valeur par défaut le dépôt d'où ils ont été construits.
 
 Pour un **dépôt privé**, renseignez un jeton GitHub à permissions minimales :
 

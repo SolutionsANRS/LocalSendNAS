@@ -1,6 +1,6 @@
 [package]
 name = "localsendnas"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 description = "Serveur de réception LocalSend permanent pour NAS Synology"
 license = "MIT"

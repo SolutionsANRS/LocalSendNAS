@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react'
 import { post, setCsrf } from '../api'
 import { setLang, t, useLang } from '../i18n'
 import { Spinner } from '../components/ui'
+import { Ring } from '../components/Ring'
 import { CodeInput, isCode } from '../components/CodeInput'
 
 export default function Login({ onDone, version, codeSet }: { onDone: () => void; version: string; codeSet: boolean }) {
@@ -38,11 +39,13 @@ export default function Login({ onDone, version, codeSet }: { onDone: () => void
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={submit}>
-        <img src="/logo.svg" alt="" width={84} height={84} />
-        <h1>LocalSendNAS</h1>
-        <p className="muted">{t(codeSet ? 'login.subtitle' : 'login.migrate')}</p>
+        <Ring progress={codeSet ? (busy ? 1 : code.length / 6) : null} size={104} />
+        <header>
+          <h1>LocalSendNAS</h1>
+          {!codeSet && <p className="muted">{t('login.migrate')}</p>}
+        </header>
         {codeSet ? (
-          <CodeInput key="code" label={t('login.code')} value={code} onChange={typed} autoFocus />
+          <CodeInput key="code" label={t('login.subtitle')} value={code} onChange={typed} autoFocus />
         ) : (
           <>
             <label className="field">
@@ -53,8 +56,12 @@ export default function Login({ onDone, version, codeSet }: { onDone: () => void
             <CodeInput label={t('login.code2')} value={code2} onChange={setCode2} isNew error={isCode(code2) && code !== code2 ? t('login.codeMismatch') : null} />
           </>
         )}
-        {error && <div className="alert alert-err">{error}</div>}
-        <button className="primary block" disabled={busy || !ready}>
+        {error && (
+          <div className="alert alert-err" role="alert">
+            <span>{error}</span>
+          </div>
+        )}
+        <button className="primary" disabled={busy || !ready}>
           {busy && <Spinner />} {t('login.submit')}
         </button>
         <div className="auth-foot">

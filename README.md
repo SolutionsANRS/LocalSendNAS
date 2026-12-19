@@ -28,9 +28,10 @@ LocalSendNAS est un paquet Synology natif (SPK) : un seul programme de quelques 
 - **Plusieurs destinations** : chaque dossier activé apparaît comme un appareil LocalSend distinct (« NAS - Photos », « NAS - Documents »…). Chacun a sa propre identité, son port, ses règles et ses statistiques.
 - **Règles par destination** : acceptation automatique ou manuelle, code PIN, appareils autorisés, types de fichiers, taille maximale, quota, classement automatique (année, mois, date de prise de vue, expéditeur, type).
 - **Aucune perte de données** : réception en flux continu dans des fichiers temporaires, contrôle de la somme SHA-256 quand l'appareil la fournit, jamais d'écrasement silencieux. En cas de doublon, renommage `IMG (1).jpg`, doublons identiques ignorés, ou question posée à l'administrateur.
-- **Interface web** en français (anglais disponible), thème clair ou sombre, adaptée aux mobiles :
-  - tableau de bord ;
-  - explorateur de fichiers avec menu « Activer la réception LocalSend » sur les dossiers ;
+- **Interface web** en français (anglais disponible), thème clair ou sombre :
+  - interface pensée pour le smartphone, utilisable aussi sur ordinateur ;
+  - accueil : état, derniers transferts, statistiques ;
+  - fichiers du NAS, avec menu « Activer la réception LocalSend » sur les dossiers ;
   - galerie photos et vidéos ;
   - transferts en temps réel, appareils autorisés, paramètres, mises à jour et diagnostics.
 - **Appareils** : confiance, confirmation obligatoire ou blocage. L'identité d'un appareil est son empreinte de certificat, jamais son nom ni son adresse IP.
@@ -75,7 +76,7 @@ Guide complet, permissions des dossiers et pare-feu : [docs/installation.md](doc
 | Document | Contenu |
 |---|---|
 | [Installation](docs/installation.md) | Choix du paquet, installation, permissions, pare-feu, désinstallation |
-| [Utilisation](docs/utilisation.md) | Assistant, destinations, explorateur, galerie, transferts, appareils, paramètres |
+| [Utilisation](docs/utilisation.md) | Assistant, destinations, fichiers, photos, transferts, appareils, paramètres |
 | [Destinations multiples](docs/destinations-multiples.md) | Fonctionnement des appareils LocalSend virtuels, preuve de concept |
 | [Mises à jour](docs/mises-a-jour.md) | Canaux, vérifications, source de paquets DSM, restauration |
 | [Publication d'une version](docs/publication.md) | Clés de signature, secrets GitHub, tag, dépôt privé |

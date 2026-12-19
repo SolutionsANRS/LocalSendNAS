@@ -10,6 +10,19 @@ Chaque version publiée doit donc avoir sa section `## [X.Y.Z]` avant de créer 
 
 ## [Non publié]
 
+## [1.2.0]
+
+### Modifié
+- Interface entièrement refaite, pensée d'abord pour le smartphone : barre d'onglets en bas, listes au lieu des tableaux, menus et formulaires qui montent depuis le bas de l'écran, gros boutons. Sur ordinateur, le menu reste sur le côté.
+- Le geste ou le bouton « retour » du téléphone ferme d'abord le menu, la photo ou le dossier ouvert.
+- Fichiers et Photos : bouton **Sélectionner** pour télécharger, déplacer ou supprimer plusieurs éléments au doigt.
+- Paramètres : une page par sujet, et un rappel tant que des modifications ne sont pas enregistrées.
+- L'interface peut être ajoutée à l'écran d'accueil du téléphone, avec le logo de l'application.
+
+### Corrigé
+- Une photo envoyée par un appareil qui n'indique pas son type est maintenant bien affichée dans Photos.
+- Le thème choisi dans les paramètres s'applique aussi sur les autres appareils.
+
 ## [1.1.0]
 
 ### Ajouté

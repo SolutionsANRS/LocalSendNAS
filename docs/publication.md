@@ -57,7 +57,7 @@ Numéro de build Synology : `majeur×1 000 000 + mineur×10 000 + correctif×100
 
 ## Dépôt privé
 
-Les NAS doivent pouvoir lire les Releases. Créez un *fine-grained personal access token* limité à ce dépôt avec la permission **Contents : Read-only**, et saisissez-le dans **Paramètres → Mises à jour → Jeton GitHub** de chaque NAS. Ce jeton n'est jamais intégré au code ni au frontend.
+Les NAS doivent pouvoir lire les Releases. Créez un *fine-grained personal access token* limité à ce dépôt avec la permission **Contents : Read-only**, et saisissez-le dans **Paramètres → Recherche de mises à jour → Jeton GitHub** de chaque NAS. Ce jeton n'est jamais intégré au code ni au frontend.
 
 ## Construire localement (pour tester avant de tagger)
 

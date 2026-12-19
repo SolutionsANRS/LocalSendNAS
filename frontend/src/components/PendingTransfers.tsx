@@ -88,8 +88,8 @@ export function PendingTransfers() {
               </select>
             </label>
           )}
-          <div className="row-actions">
-            <button className="danger" onClick={() => decide(p, false)}>
+          <div className="actions">
+            <button onClick={() => decide(p, false)}>
               {t('tr.reject')}
             </button>
             <button className="primary" onClick={() => decide(p, true)}>

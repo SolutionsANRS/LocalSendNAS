@@ -107,7 +107,7 @@ Sous DSM 7, DSM crée au passage le dossier partagé **LocalSend**, où les fich
    - gardez le dossier proposé ;
    - choisissez si les envois sont acceptés automatiquement, ajoutez un code PIN si vous le souhaitez ;
    - gardez le canal **Stable**.
-3. **Terminer la configuration** : le tableau de bord s'affiche, la destination doit être « À l'écoute ».
+3. **Terminer la configuration** : l'accueil s'affiche et, dans **Paramètres → Destinations**, la destination doit être « À l'écoute ».
 
 ### C4. Premier envoi
 
@@ -120,7 +120,7 @@ Le NAS n'apparaît pas ? Voir [docs/depannage.md](docs/depannage.md). En bref : 
 Pour avoir par exemple « NAS - Photos » qui range dans le dossier `photo` :
 
 1. **DSM → Panneau de configuration → Dossier partagé** → `photo` → **Modifier** → **Permissions**. Dans la liste déroulante, choisissez **Utilisateurs internes du système**, puis cochez **Lecture/Écriture** pour `localsendnas` → **Enregistrer**.
-2. **LocalSendNAS → Explorateur de fichiers** → clic droit sur le dossier → **Activer la réception LocalSend**, ou **Destinations → Ajouter une destination**.
+2. **LocalSendNAS → Fichiers** → bouton **•••** à droite du dossier → **Activer la réception LocalSend**, ou **Paramètres → Destinations → +**.
 
 ---
 

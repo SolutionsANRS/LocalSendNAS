@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, Save, Upload } from 'lucide-react'
+import { Archive, Download, FolderCog, HardDriveDownload, History, Inbox, KeyRound, LogOut, Network, RefreshCcw, SlidersHorizontal, Smartphone, Stethoscope, Upload } from 'lucide-react'
 import { get, post, put, saveBlob, setCsrf } from '../api'
 import { setLang, t, Lang } from '../i18n'
 import { bytes, date } from '../format'
 import { CodeInput, isCode } from '../components/CodeInput'
-import { Card, confirmDialog, ErrorBox, Loading, Spinner, Switch, toast, toastError, useData } from '../components/ui'
+import { confirmDialog, ErrorBox, Loading, Row, Spinner, Switch, toast, toastError, useData } from '../components/ui'
 
 type S = Record<string, any>
 const MB = 1024 * 1024
 
-export default function Settings({ onThemeChange }: { onThemeChange: (t: string) => void }) {
+const SECTIONS = ['general', 'reception', 'security', 'storage', 'network', 'updates', 'retention', 'backup']
+export const isSection = (s: string) => SECTIONS.includes(s)
+
+// Changes not saved yet survive a visit to another page.
+let draft: { s: S; roots: string } | null = null
+
+export default function Settings({ section, version, update, onThemeChange, onLogout }: { section: string; version: string; update: boolean; onThemeChange: (t: string) => void; onLogout: () => void }) {
   const { data, error, reload } = useData<{ settings: S; detected_volumes: { path: string }[]; effective_roots: string[]; defaults: S }>('/settings')
   const [s, setS] = useState<S | null>(null)
   const [roots, setRoots] = useState('')
@@ -19,14 +25,23 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
 
   useEffect(() => {
     if (data) {
-      setS(data.settings)
-      setRoots((data.settings.allowed_roots ?? []).join('\n'))
+      setS(draft?.s ?? data.settings)
+      setRoots(draft?.roots ?? (data.settings.allowed_roots ?? []).join('\n'))
     }
   }, [data])
 
   if (error) return <ErrorBox error={error} onRetry={reload} />
   if (!data || !s) return <Loading />
   const set = (k: string, v: any) => setS({ ...s, [k]: v })
+  const saved = { s: data.settings, roots: (data.settings.allowed_roots ?? []).join('\n') }
+  const dirty = JSON.stringify({ s, roots }) !== JSON.stringify(saved) || token !== '' || clearToken
+  draft = dirty ? { s, roots } : null
+  const revert = () => {
+    setS(saved.s)
+    setRoots(saved.roots)
+    setToken('')
+    setClearToken(false)
+  }
 
   const save = async () => {
     setBusy(true)
@@ -34,8 +49,9 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
       const body: S = { ...s, allowed_roots: roots.split('\n').map((x) => x.trim()).filter(Boolean), github_token: token, clear_github_token: clearToken }
       delete body.github_token_set
       const r = await put('/settings', body)
-      setLang(s.language as Lang)
-      onThemeChange(s.theme)
+      draft = null
+      if (s.language !== data.settings.language) setLang(s.language as Lang)
+      if (s.theme !== data.settings.theme) onThemeChange(s.theme)
       toast(t('c.saved'))
       setToken('')
       setClearToken(false)
@@ -51,9 +67,51 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
     }
   }
 
+  const saveBar = (
+    <div className="save-bar" role="status">
+      <span>{t('c.unsaved')}</span>
+      <button onClick={revert} disabled={busy}>
+        {t('c.cancel')}
+      </button>
+      <button className="primary" disabled={busy} onClick={save}>
+        {busy && <Spinner />} {t('c.save')}
+      </button>
+    </div>
+  )
+
+  if (!section)
+    return (
+      <div className="stack">
+        <Group title={t('set.group.reception')}>
+          <Row href="#/destinations" icon={<HardDriveDownload size={18} />} title={t('nav.destinations')} sub={t('set.destinations.sub')} />
+          <Row href="#/devices" icon={<Smartphone size={18} />} title={t('nav.devices')} sub={t('set.devices.sub')} />
+          <Row href="#/settings?section=reception" icon={<Inbox size={18} />} title={t('set.reception')} sub={t('set.reception.sub')} />
+        </Group>
+        <Group title={t('set.group.app')}>
+          <Row href="#/settings?section=general" icon={<SlidersHorizontal size={18} />} title={t('set.general')} sub={t('set.general.sub')} />
+          <Row href="#/settings?section=security" icon={<KeyRound size={18} />} title={t('set.security')} sub={t('set.security.sub')} />
+          <Row href="#/settings?section=storage" icon={<FolderCog size={18} />} title={t('set.storage')} sub={t('set.storage.sub')} />
+          <Row href="#/settings?section=network" icon={<Network size={18} />} title={t('set.network')} sub={t('set.network.sub')} />
+        </Group>
+        <Group title={t('set.group.maintenance')}>
+          <Row href="#/updates" icon={<RefreshCcw size={18} />} title={t('nav.updates')} sub={update ? t('up.badge') : t('nav.updates.sub', { v: version })} value={update ? <i className="dot" style={{ display: 'block' }} /> : undefined} />
+          <Row href="#/settings?section=updates" icon={<Download size={18} />} title={t('set.updates')} sub={t('set.updates.sub')} />
+          <Row href="#/settings?section=retention" icon={<History size={18} />} title={t('set.retention')} sub={t('set.retention.sub')} />
+          <Row href="#/settings?section=backup" icon={<Archive size={18} />} title={t('set.backup')} sub={t('set.backup.sub')} />
+          <Row href="#/diagnostics" icon={<Stethoscope size={18} />} title={t('nav.diagnostics')} sub={t('nav.diagnostics.sub')} />
+        </Group>
+        <div className="list">
+          <button className="row is-danger" onClick={onLogout}>
+            <LogOut size={20} /> {t('nav.logout')}
+          </button>
+        </div>
+        {dirty && saveBar}
+      </div>
+    )
+
   return (
     <div className="stack settings">
-      <Card title={t('set.general')}>
+      {section === 'general' && <Panel>
         <div className="form-grid">
           <label className="field">
             <span>{t('set.deviceName')}</span>
@@ -75,9 +133,9 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             </select>
           </label>
         </div>
-      </Card>
+      </Panel>}
 
-      <Card title={t('set.network')}>
+      {section === 'network' && <Panel>
         <div className="form-grid">
           <label className="field">
             <span>{t('set.webPort')}</span>
@@ -107,9 +165,9 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             <input type="number" min={0} value={s.announce_interval_secs} onChange={(e) => set('announce_interval_secs', Number(e.target.value))} />
           </label>
         </div>
-      </Card>
+      </Panel>}
 
-      <Card title={t('set.reception')}>
+      {section === 'reception' && <Panel>
         <div className="form-grid">
           <label className="field">
             <span>{t('set.concurrent')}</span>
@@ -143,9 +201,9 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             </div>
           )}
         </div>
-      </Card>
+      </Panel>}
 
-      <Card title={t('set.storage')}>
+      {section === 'storage' && <Panel>
         <div className="form-grid">
           <label className="field full">
             <span>{t('set.roots')}</span>
@@ -161,14 +219,14 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             <input type="number" min={1} max={4} value={s.thumb_workers} onChange={(e) => set('thumb_workers', Number(e.target.value))} />
           </label>
           <div className="field">
-            <button className="small" onClick={() => post('/thumbs/clear').then(() => toast(t('c.saved'))).catch(toastError)}>
+            <button onClick={() => post('/thumbs/clear').then(() => toast(t('c.saved'))).catch(toastError)}>
               {t('set.clearThumbs')}
             </button>
           </div>
         </div>
-      </Card>
+      </Panel>}
 
-      <Card title={t('set.retention')}>
+      {section === 'retention' && <Panel>
         <div className="form-grid">
           <label className="field">
             <span>{t('set.history')}</span>
@@ -179,9 +237,9 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             <input type="number" min={1} value={s.log_days} onChange={(e) => set('log_days', Number(e.target.value))} />
           </label>
         </div>
-      </Card>
+      </Panel>}
 
-      <Card title={t('set.updates')}>
+      {section === 'updates' && <Panel>
         <div className="form-grid">
           <label className="field">
             <span>{t('set.repo')}</span>
@@ -216,9 +274,9 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             <Switch checked={s.allow_downgrade} onChange={(v) => set('allow_downgrade', v)} label={t('set.downgrade')} />
           </div>
         </div>
-      </Card>
+      </Panel>}
 
-      <Card title={t('set.security')}>
+      {section === 'security' && <Panel>
         <div className="form-grid">
           <label className="field">
             <span>{t('set.session')}</span>
@@ -226,18 +284,26 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
           </label>
         </div>
         <CodeForm />
-      </Card>
+      </Panel>}
 
-      <div className="sticky-save">
-        <button className="primary" disabled={busy} onClick={save}>
-          {busy ? <Spinner /> : <Save size={16} />} {t('c.save')}
-        </button>
-      </div>
-
-      <BackupCard />
+      {section === 'backup' && <BackupCard />}
+      {dirty && saveBar}
     </div>
   )
 }
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="group">
+      <div className="group-head">
+        <h3>{title}</h3>
+      </div>
+      <div className="list">{children}</div>
+    </section>
+  )
+}
+
+const Panel = ({ children }: { children: React.ReactNode }) => <section className="card">{children}</section>
 
 function CodeForm() {
   const [cur, setCur] = useState('')
@@ -260,7 +326,7 @@ function CodeForm() {
       <CodeInput label={t('login.newCode')} value={nw} onChange={setNw} isNew />
       <CodeInput label={t('login.code2')} value={nw2} onChange={setNw2} isNew error={isCode(nw2) && nw !== nw2 ? t('login.codeMismatch') : null} />
       <div className="field">
-        <button disabled={!isCode(cur) || !isCode(nw) || nw !== nw2} onClick={submit}>
+        <button className="primary" disabled={!isCode(cur) || !isCode(nw) || nw !== nw2} onClick={submit}>
           {t('set.code')}
         </button>
       </div>
@@ -292,33 +358,35 @@ function BackupCard() {
     }
   }
   return (
-    <Card title={t('set.backup')}>
-      <div className="row-actions wrap">
-        <button onClick={exportCfg}>
-          <Download size={16} /> {t('set.export')}
-        </button>
-        <button onClick={() => file.current?.click()}>
-          <Upload size={16} /> {t('set.import')}
-        </button>
-        <input ref={file} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importCfg(e.target.files[0])} />
-      </div>
-      <Switch checked={ids} onChange={setIds} label={t('set.exportIds')} />
-      <h4>{t('set.backups')}</h4>
-      <ul className="file-list">
-        {backups?.map((b) => (
-          <li key={b.name}>
-            <span className="mono small-text">{b.name}</span>
-            <span className="muted">{bytes(b.size)}</span>
-            <span className="muted">{date(b.created)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="row-actions">
-        <button className="small" onClick={() => post('/backups').then(() => { toast(t('c.saved')); reload() }).catch(toastError)}>
-          {t('set.backupNow')}
-        </button>
-      </div>
-      <p className="muted small-text">{t('set.restoreHelp')}</p>
-    </Card>
+    <>
+      <section className="card">
+        <Switch checked={ids} onChange={setIds} label={t('set.exportIds')} />
+        <div className="actions">
+          <button onClick={exportCfg}>
+            <Download size={18} /> {t('set.export')}
+          </button>
+          <button onClick={() => file.current?.click()}>
+            <Upload size={18} /> {t('set.import')}
+          </button>
+        </div>
+        <input ref={file} type="file" accept="application/json" hidden onChange={(e) => { if (e.target.files?.[0]) importCfg(e.target.files[0]); e.target.value = '' }} />
+      </section>
+      <section className="group">
+        <div className="group-head">
+          <h3>{t('set.backups')}</h3>
+          <button className="plain" onClick={() => post('/backups').then(() => { toast(t('c.saved')); reload() }).catch(toastError)}>
+            {t('set.backupNow')}
+          </button>
+        </div>
+        {!!backups?.length && (
+          <div className="list">
+            {backups.map((b) => (
+              <Row key={b.name} title={date(b.created)} sub={b.name} value={bytes(b.size)} />
+            ))}
+          </div>
+        )}
+        <p className="note muted small-text">{t('set.restoreHelp')}</p>
+      </section>
+    </>
   )
 }

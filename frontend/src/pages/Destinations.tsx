@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { CheckCircle2, Copy, FlaskConical, FolderOpen, HardDriveDownload, Pencil, Plus, Trash2, XCircle } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Copy, FlaskConical, FolderOpen, HardDriveDownload, MoreHorizontal, Pencil, Plus, Trash2, XCircle } from 'lucide-react'
 import { del, post } from '../api'
 import { t } from '../i18n'
-import { bytes, relative } from '../format'
+import { bytes, locale, relative } from '../format'
 import { navigate } from '../router'
-import { Badge, confirmDialog, Empty, ErrorBox, Loading, Switch, toast, toastError, useData } from '../components/ui'
+import { ActionMenu, Badge, confirmDialog, Empty, ErrorBox, Loading, PageActions, Switch, toast, toastError, useData } from '../components/ui'
 import { Destination, DestinationForm } from '../components/DestinationForm'
 
 export default function Destinations() {
   const { data, error, reload, setData } = useData<Destination[]>('/destinations')
   const [edit, setEdit] = useState<Destination | null | 'new'>(null)
+
+  const [menu, setMenu] = useState<{ x: number; y: number; d: Destination } | null>(null)
 
   if (error) return <ErrorBox error={error} onRetry={reload} />
   if (!data) return <Loading />
@@ -51,79 +53,83 @@ export default function Destinations() {
 
   return (
     <div className="stack">
-      <div className="toolbar">
-        <button className="primary" onClick={() => setEdit('new')}>
-          <Plus size={16} /> {t('dest.add')}
+      <PageActions>
+        <button onClick={() => setEdit('new')} aria-label={t('dest.add')}>
+          <Plus size={24} />
+          <span className="wide-only">{t('dest.add')}</span>
         </button>
-      </div>
+      </PageActions>
       {data.length === 0 ? (
-        <Empty icon={<HardDriveDownload size={40} />}>{t('dest.empty')}</Empty>
+        <>
+          <Empty icon={<HardDriveDownload size={40} />}>{t('dest.empty')}</Empty>
+          <button className="primary" onClick={() => setEdit('new')}>
+            <Plus size={20} /> {t('dest.add')}
+          </button>
+        </>
       ) : (
         <div className="dest-grid">
           {data.map((d) => (
-            <article key={d.id} className={`dest-card ${d.enabled ? '' : 'off'}`}>
+            <article key={d.id} className={`card dest-card ${d.enabled ? '' : 'off'}`}>
               <header>
+                <h3>{d.alias}</h3>
                 <div>
-                  <h3>{d.alias}</h3>
-                  <button className="link path" onClick={() => navigate('explorer', { path: d.path })}>
-                    <FolderOpen size={14} /> {d.path}
-                  </button>
+                  <Switch checked={d.enabled} onChange={(v) => toggle(d, v)} label={<span className="visually-hidden">{d.alias}</span>} />
                 </div>
-                <Switch checked={d.enabled} onChange={(v) => toggle(d, v)} />
               </header>
-              <div className="dest-status">
+              <div className="badges">
                 {d.enabled && d.status.running ? (
                   <Badge kind="ok">
-                    <CheckCircle2 size={12} /> {t('dest.listening')}
+                    <CheckCircle2 size={13} /> {t('dest.listening')}
                   </Badge>
                 ) : (
                   <Badge kind={d.enabled ? 'err' : 'neutral'}>
-                    <XCircle size={12} /> {d.status.error ?? t('dest.stopped')}
+                    <XCircle size={13} /> {d.status.error ?? t('dest.stopped')}
                   </Badge>
                 )}
                 {!d.folder_exists && <Badge kind="err">{t('dest.folderMissing')}</Badge>}
                 <Badge>{d.config.accept_mode === 'auto' ? t('dest.mode.auto') : t('dest.mode.manual')}</Badge>
                 {d.config.has_pin && <Badge kind="info">PIN</Badge>}
               </div>
-              <dl className="dest-stats">
-                <div>
-                  <dt>{t('c.port')}</dt>
-                  <dd>{d.port}</dd>
-                </div>
+              <dl className="figures">
                 <div>
                   <dt>{t('dest.files')}</dt>
-                  <dd>{d.stats.files}</dd>
+                  <dd>{d.stats.files.toLocaleString(locale())}</dd>
                 </div>
                 <div>
                   <dt>{t('dest.total')}</dt>
                   <dd>{bytes(d.stats.bytes)}</dd>
                 </div>
-                <div>
-                  <dt>{t('dest.last')}</dt>
-                  <dd>{d.stats.last_transfer ? relative(d.stats.last_transfer) : t('c.never')}</dd>
-                </div>
-                <div>
-                  <dt>{t('dest.sort')}</dt>
-                  <dd>{t('dest.sort.' + d.config.sort_rule)}</dd>
-                </div>
               </dl>
-              <footer>
-                <button className="small" onClick={() => setEdit(d)}>
-                  <Pencil size={14} /> {t('c.edit')}
+              <button className="path" onClick={() => navigate('explorer', { path: d.path })}>
+                <FolderOpen size={18} /> <span>{d.path}</span> <ChevronRight size={16} />
+              </button>
+              <p className="muted small-text">
+                {t('dest.last')} : {d.stats.last_transfer ? relative(d.stats.last_transfer) : t('c.never')} · {t('dest.sort.' + d.config.sort_rule)} · {t('c.port')} {d.port}
+              </p>
+              <div className="kv">
+                <button className="spacer" onClick={() => setEdit(d)}>
+                  <Pencil size={18} /> {t('c.edit')}
                 </button>
-                <button className="small" onClick={() => test(d)}>
-                  <FlaskConical size={14} /> {t('dest.test')}
+                <button onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, d })} aria-label={`${t('c.actions')} : ${d.alias}`}>
+                  <MoreHorizontal size={20} />
                 </button>
-                <button className="small" onClick={() => duplicate(d)}>
-                  <Copy size={14} /> {t('dest.duplicate')}
-                </button>
-                <button className="small danger-ghost" onClick={() => remove(d)}>
-                  <Trash2 size={14} /> {t('c.delete')}
-                </button>
-              </footer>
+              </div>
             </article>
           ))}
         </div>
+      )}
+      {menu && (
+        <ActionMenu
+          at={menu}
+          title={menu.d.alias}
+          onClose={() => setMenu(null)}
+          actions={[
+            { icon: <FlaskConical />, label: t('dest.test'), run: () => void test(menu.d) },
+            { icon: <Copy />, label: t('dest.duplicate'), run: () => void duplicate(menu.d) },
+            null,
+            { icon: <Trash2 />, label: t('c.delete'), danger: true, run: () => void remove(menu.d) },
+          ]}
+        />
       )}
       {edit && <DestinationForm initial={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} onSaved={replace} />}
     </div>

@@ -263,6 +263,20 @@ async fn files_go_to_the_right_destination() {
         .with(|c| Ok(c.query_row("SELECT COUNT(*) FROM received_files", [], |r| r.get(0))?))
         .unwrap();
     assert_eq!(n, 4);
+    // a generic declared type is replaced by the one of the extension, or the photo
+    // would be missing from the gallery
+    let photos: i64 = e
+        .app
+        .db
+        .with(|c| {
+            Ok(c.query_row(
+                "SELECT COUNT(*) FROM received_files WHERE mime='image/jpeg'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .unwrap();
+    assert_eq!(photos, 2);
     assert_eq!(localsendnas::devices::list(&e.app.db).unwrap().len(), 2);
     let verified = localsendnas::devices::list(&e.app.db)
         .unwrap()

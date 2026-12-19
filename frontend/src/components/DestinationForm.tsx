@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { get, post, put } from '../api'
 import { t } from '../i18n'
-import { CopyText, FolderPicker, Modal, Spinner, Switch, toast, toastError } from './ui'
+import { confirmDialog, CopyText, FolderPicker, Modal, Spinner, Switch, toast, toastError } from './ui'
 
 export type DestConfig = {
   accept_mode: 'auto' | 'manual'
@@ -93,7 +93,7 @@ export function DestinationForm({ initial, presetPath, onClose, onSaved }: { ini
   }
 
   const regenerate = async () => {
-    if (!initial || !window.confirm(t('dest.regenerateConfirm'))) return
+    if (!initial || !(await confirmDialog(t('dest.regenerate'), t('dest.regenerateConfirm'), { danger: true }))) return
     try {
       const d = await post<Destination>(`/destinations/${initial.id}/regenerate`)
       onSaved(d)
@@ -254,7 +254,7 @@ export function DestinationForm({ initial, presetPath, onClose, onSaved }: { ini
             <input value={cfg.device_model} maxLength={40} onChange={(e) => c('device_model', e.target.value)} />
           </label>
           <div className="field full">
-            <button className="danger small" onClick={regenerate}>
+            <button className="danger" onClick={regenerate}>
               {t('dest.regenerate')}
             </button>
           </div>

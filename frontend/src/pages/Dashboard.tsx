@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowDownToLine, CheckCircle2, Files, Gauge, HardDrive, Radio, RefreshCcw, Server, XCircle } from 'lucide-react'
-import { get, on, q } from '../api'
-import { t } from '../i18n'
-import { bytes, date, duration, locale, pct, relative, speed } from '../format'
+import { AlertTriangle, HardDriveDownload, Radio, RefreshCcw, Timer } from 'lucide-react'
+import { get, q } from '../api'
+import { files, t } from '../i18n'
+import { bytes, duration, locale, pct, speed } from '../format'
 import { navigate } from '../router'
-import { Badge, Card, ErrorBox, Loading, Progress, statusKind, useData } from '../components/ui'
+import { useLive } from '../hooks'
+import { Badge, ErrorBox, Loading, Progress, Row, useData } from '../components/ui'
 import { BarChart, BarList } from '../components/BarChart'
+import { Ring } from '../components/Ring'
+import { TransferRow } from '../components/TransferRow'
+import { Viewer, ViewItem } from '../components/Viewer'
 
 type Dash = {
   service: { running: boolean; uptime_secs: number; maintenance: boolean }
@@ -24,36 +28,79 @@ type Dash = {
   update: { available?: string; last_check?: string }
 }
 
+
+type Photo = ViewItem & { id: number; mime: string; exists: boolean }
+
 export default function Dashboard() {
   const { data, error, reload } = useData<Dash>('/dashboard')
-  const [live, setLive] = useState<{ speed: number; active: number }>({ speed: 0, active: 0 })
+  const { data: dests } = useData<{ id: string; alias: string; enabled: boolean }[]>('/destinations')
+  const [photos, setPhotos] = useState<Photo[]>([])
+  const [viewer, setViewer] = useState<number | null>(null)
 
+  const loadPhotos = () =>
+    get<{ items: Photo[] }>('/media' + q({ limit: 12 }))
+      .then((r) => setPhotos(r.items.filter((i) => i.exists)))
+      .catch(() => {})
+  const live = useLive(() => {
+    reload()
+    loadPhotos()
+  })
   useEffect(() => {
-    const offs = [
-      on('transfer_update', () => reload()),
-      on('transfer_progress', () => {
-        get<{ active: { speed: number }[] }>('/transfers/live')
-          .then((r) => setLive({ speed: r.active.reduce((a, s) => a + s.speed, 0), active: r.active.length }))
-          .catch(() => {})
-      }),
-    ]
+    loadPhotos()
     const iv = setInterval(reload, 30000)
-    return () => {
-      offs.forEach((o) => o())
-      clearInterval(iv)
-    }
+    return () => clearInterval(iv)
   }, [reload])
 
-  if (error) return <ErrorBox error={error} onRetry={reload} />
+  if (error && !data) return <ErrorBox error={error} onRetry={reload} />
   if (!data) return <Loading />
-  const active = live.active || data.transfers_active
-  const curSpeed = live.speed || data.speed
+
+  const total = live.active.reduce((a, s) => a + s.total_size, 0)
+  const done = live.active.reduce((a, s) => a + s.received_bytes, 0)
+  const receiving = live.active.length > 0
+  const on = (dests ?? []).filter((d) => d.enabled)
 
   return (
     <div className="stack">
+      <section className="hero" aria-live="polite">
+        <Ring progress={receiving ? (total ? done / total : 0) : null} off={!receiving && (data.service.maintenance || data.destinations_active === 0)} />
+        <div>
+          {receiving ? (
+            <>
+              <h2>{t('home.receiving')}</h2>
+              <p>
+                <strong>{pct(done, total)} %</strong> · {files(live.active.reduce((a, s) => a + s.file_count, 0))} · {speed(live.active.reduce((a, s) => a + s.speed, 0))}
+              </p>
+            </>
+          ) : data.service.maintenance ? (
+            <h2>{t('home.paused')}</h2>
+          ) : data.destinations_active === 0 ? (
+            <>
+              <h2>{t('home.none')}</h2>
+              <p>{t('home.none.sub')}</p>
+            </>
+          ) : (
+            <>
+              <h2>{t('home.ready')}</h2>
+              {on.length === 1 ? (
+                <p>
+                  {t('home.ready.one')} <strong>{on[0].alias}</strong>
+                </p>
+              ) : (
+                <p>{t('home.ready.many', { n: data.destinations_active })}</p>
+              )}
+            </>
+          )}
+        </div>
+        {data.destinations_active === 0 && !receiving && (
+          <button className="primary" onClick={() => navigate('destinations')}>
+            {t('nav.destinations')}
+          </button>
+        )}
+      </section>
+
       {data.problems.length > 0 && (
         <div className="alert alert-warn">
-          <AlertTriangle size={18} />
+          <AlertTriangle size={20} />
           <div>
             <strong>{t('dash.problems')}</strong>
             <ul>
@@ -65,109 +112,88 @@ export default function Dashboard() {
         </div>
       )}
       {data.update.available && (
-        <div className="alert alert-info">
-          <RefreshCcw size={18} />
-          <span>{t('dash.updateAvail', { v: data.update.available })}</span>
-          <button className="small" onClick={() => navigate('updates')}>
-            {t('nav.updates')}
-          </button>
+        <div className="list">
+          <Row href="#/updates" tone="info" icon={<RefreshCcw size={18} />} title={t('dash.updateAvail', { v: data.update.available })} />
         </div>
       )}
-      <div className="tiles">
-        <Tile icon={<Server />} label={t('dash.service')} value={data.service.maintenance ? t('maintenance.banner').split(':')[0] : t('dash.running')} sub={`${t('dash.uptime')} ${duration(data.service.uptime_secs)}`} ok={!data.service.maintenance} />
-        <Tile icon={<Radio />} label={t('dash.activeDest')} value={`${data.destinations_active} / ${data.destinations_total}`} onClick={() => navigate('destinations')} />
-        <Tile icon={<ArrowDownToLine />} label={t('dash.activeTransfers')} value={String(active)} sub={data.transfers_pending ? `${data.transfers_pending} ${t('dash.pending').toLowerCase()}` : undefined} onClick={() => navigate('transfers')} />
-        <Tile icon={<Gauge />} label={t('dash.speed')} value={speed(curSpeed)} />
-        <Tile icon={<Files />} label={t('dash.files')} value={data.files_received.toLocaleString(locale())} />
-        <Tile icon={<HardDrive />} label={t('dash.volume')} value={bytes(data.bytes_received)} />
-      </div>
 
-      <div className="grid-2">
-        <Card title={t('dash.discovery')}>
-          <div className="status-line">
-            {data.discovery.running ? <CheckCircle2 className="ok-icon" size={18} /> : <XCircle className="err-icon" size={18} />}
-            <span>{data.discovery.running ? t('dash.discovery.ok', { ifaces: data.discovery.interfaces.join(', ') }) : data.discovery.error ?? t('dash.discovery.ko')}</span>
+      {photos.length > 0 && (
+        <section className="group">
+          <div className="group-head">
+            <h3>{t('home.photos')}</h3>
+            <a className="button plain" href="#/media">
+              {t('c.seeAll')}
+            </a>
           </div>
-          <div className="kv">
-            <span>{t('dash.version')}</span>
-            <strong>
-              {data.version} {data.update.available ? <Badge kind="info">{data.update.available}</Badge> : <Badge kind="ok">{t('dash.upToDate')}</Badge>}
-            </strong>
+          <div className="strip">
+            {photos.map((p, i) => (
+              <button key={p.id} className="media-tile" onClick={() => setViewer(i)} aria-label={p.name}>
+                <img src={'/api/fs/thumb' + q({ path: p.path })} alt="" loading="lazy" decoding="async" onError={(e) => (e.target as HTMLImageElement).classList.add('broken')} />
+              </button>
+            ))}
           </div>
-        </Card>
-        <Card title={t('dash.storage')}>
-          {data.volumes.map((v) => (
-            <div key={v.path} className="volume-row">
-              <div className="kv">
-                <span>
-                  <HardDrive size={14} /> {v.name}
-                </span>
-                <span className="muted">
-                  {bytes(v.available)} {t('dash.free')} / {bytes(v.total)}
-                </span>
-              </div>
-              <Progress value={pct(v.total - v.available, v.total)} label={v.name} />
+        </section>
+      )}
+
+      <div className="columns">
+        <section className="group">
+          <div className="group-head">
+            <h3>{t('dash.recent')}</h3>
+            {data.recent.length > 0 && (
+              <a className="button plain" href="#/transfers">
+                {t('c.seeAll')}
+              </a>
+            )}
+          </div>
+          {data.recent.length === 0 ? (
+            <div className="card muted">{t('tr.none')}</div>
+          ) : (
+            <div className="list">
+              {data.recent.slice(0, 5).map((r) => (
+                <TransferRow key={r.id} r={r} onClick={() => navigate('transfers', { open: r.id })} />
+              ))}
             </div>
-          ))}
-        </Card>
+          )}
+        </section>
+
+        <section className="group">
+          <div className="group-head">
+            <h3>{t('home.state')}</h3>
+          </div>
+          <dl className="card figures">
+            <div>
+              <dt>{t('dash.files')}</dt>
+              <dd>{data.files_received.toLocaleString(locale())}</dd>
+            </div>
+            <div>
+              <dt>{t('dash.volume')}</dt>
+              <dd>{bytes(data.bytes_received)}</dd>
+            </div>
+          </dl>
+          <div className="card">
+            {data.volumes.map((v) => (
+              <div key={v.path} className="volume-row">
+                <div className="kv">
+                  <span>{v.name}</span>
+                  <span className="muted">
+                    {bytes(v.available)} {t('dash.free')}
+                  </span>
+                </div>
+                <Progress value={pct(v.total - v.available, v.total)} label={v.name} />
+              </div>
+            ))}
+          </div>
+          <div className="list">
+            <Row href="#/destinations" icon={<HardDriveDownload size={18} />} title={t('dash.activeDest')} value={`${data.destinations_active} / ${data.destinations_total}`} />
+            <Row icon={<Radio size={18} />} tone={data.discovery.running ? 'ok' : 'err'} title={t('dash.discovery')} value={data.discovery.running ? t('home.active') : data.discovery.error ?? t('dash.discovery.ko')} />
+            <Row icon={<Timer size={18} />} title={t('dash.uptime')} value={duration(data.service.uptime_secs)} />
+            <Row href="#/updates" icon={<RefreshCcw size={18} />} title={t('dash.version')} value={<>{data.version} {!data.update.available && <Badge kind="ok">{t('dash.upToDate')}</Badge>}</>} />
+          </div>
+        </section>
       </div>
 
       <Stats />
-
-      <Card
-        title={t('dash.recent')}
-        actions={
-          <button className="small ghost" onClick={() => navigate('transfers')}>
-            {t('c.more')}
-          </button>
-        }
-      >
-        {data.recent.length === 0 ? (
-          <p className="muted">{t('tr.none')}</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('c.date')}</th>
-                  <th>{t('tr.sender')}</th>
-                  <th>{t('tr.destination')}</th>
-                  <th>{t('tr.files')}</th>
-                  <th>{t('c.size')}</th>
-                  <th>{t('c.status')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.recent.map((r) => (
-                  <tr key={r.id}>
-                    <td title={date(r.created_at)}>{relative(r.created_at)}</td>
-                    <td>{r.sender_alias}</td>
-                    <td>{r.destination_alias}</td>
-                    <td>{r.file_count}</td>
-                    <td>{bytes(r.total_size)}</td>
-                    <td>
-                      <Badge kind={statusKind(r.status)}>{t('tr.status.' + r.status)}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-    </div>
-  )
-}
-
-function Tile({ icon, label, value, sub, ok, onClick }: { icon: React.ReactNode; label: string; value: string; sub?: string; ok?: boolean; onClick?: () => void }) {
-  return (
-    <div className={`tile ${onClick ? 'clickable' : ''}`} onClick={onClick}>
-      <div className={`tile-icon ${ok === false ? 'warn' : ''}`}>{icon}</div>
-      <div>
-        <div className="tile-label">{label}</div>
-        <div className="tile-value">{value}</div>
-        {sub && <div className="tile-sub muted">{sub}</div>}
-      </div>
+      {viewer !== null && photos[viewer] && <Viewer items={photos.map((v) => ({ ...v, kind: v.mime?.startsWith('video/') ? 'video' : 'image' }))} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} />}
     </div>
   )
 }
@@ -222,8 +248,11 @@ function Stats() {
   }, [data, period, from, to])
 
   return (
-    <Card title={t('dash.stats')}>
-      <div className="filters">
+    <section className="group">
+      <div className="group-head">
+        <h3>{t('dash.stats')}</h3>
+      </div>
+      <div className="card">
         <div className="seg">
           {['day', 'week', 'month', 'year', 'custom'].map((p) => (
             <button key={p} className={period === p ? 'on' : ''} onClick={() => setPeriod(p)}>
@@ -232,46 +261,55 @@ function Stats() {
           ))}
         </div>
         {period === 'custom' && (
-          <span className="inline-fields">
-            {t('dash.from')} <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /> {t('dash.to')} <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          </span>
+          <div className="filters">
+            <div className="pair">
+              <label className="field">
+                <span>{t('dash.from')}</span>
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>{t('dash.to')}</span>
+                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              </label>
+            </div>
+          </div>
         )}
-        <select value={dest} onChange={(e) => setDest(e.target.value)}>
-          <option value="">{t('dash.allDest')}</option>
-          {dests?.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.alias}
-            </option>
-          ))}
-        </select>
-        <div className="seg">
-          <button className={metric === 'files' ? 'on' : ''} onClick={() => setMetric('files')}>
-            {t('tr.files')}
-          </button>
-          <button className={metric === 'bytes' ? 'on' : ''} onClick={() => setMetric('bytes')}>
-            {t('c.size')}
-          </button>
+        <div className="filters">
+          <div className="pair">
+            <select value={metric} onChange={(e) => setMetric(e.target.value as 'files' | 'bytes')} aria-label={t('dash.stats')}>
+              <option value="files">{t('tr.files')}</option>
+              <option value="bytes">{t('c.size')}</option>
+            </select>
+            <select value={dest} onChange={(e) => setDest(e.target.value)} aria-label={t('tr.destination')}>
+              <option value="">{t('dash.allDest')}</option>
+              {dests?.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.alias}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-      </div>
       {error && <ErrorBox error={error} />}
       {data && (
         <>
-          <div className="muted small-text stats-summary">
+          <p className="muted small-text">
             {t('dash.okTransfers', { n: data.transfers.ok })} · {t('dash.failedTransfers', { n: data.transfers.failed })}
-          </div>
+          </p>
           {data.series.length === 0 ? <p className="muted">{t('dash.noData')}</p> : <BarChart data={bars} metric={metric} />}
-          <div className="grid-2">
-            <div>
+          {data.series.length > 0 && <div className="columns">
+            <div className="group">
               <h4>{t('dash.byDest')}</h4>
               <BarList items={data.by_destination.map((d) => ({ label: d.alias, value: d[metric], sub: `${d.files} · ${bytes(d.bytes)}` }))} />
             </div>
-            <div>
+            <div className="group">
               <h4>{t('dash.byType')}</h4>
               <BarList items={data.by_type.map((d) => ({ label: t('type.' + d.type), value: d[metric], sub: `${d.files} · ${bytes(d.bytes)}` }))} />
             </div>
-          </div>
+          </div>}
         </>
       )}
-    </Card>
+      </div>
+    </section>
   )
 }

@@ -317,7 +317,7 @@ impl Updater {
     async fn check_inner(&self, app: &App) -> Result<()> {
         let s = app.settings.read().clone();
         if s.update_repo.is_empty() {
-            bail!("aucun dépôt GitHub configuré (Paramètres > Mises à jour)");
+            bail!("aucun dépôt GitHub configuré (Paramètres > Recherche de mises à jour)");
         }
         if crate::config::update_public_key().is_empty() {
             bail!(

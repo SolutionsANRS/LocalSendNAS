@@ -3,9 +3,34 @@ import { CheckCircle2, Download, RefreshCcw, XCircle } from 'lucide-react'
 import { get } from '../api'
 import { t } from '../i18n'
 import { bytes, date, duration, pct, shortFp } from '../format'
-import { Badge, Card, ErrorBox, Loading, Progress, useData } from '../components/ui'
+import { Badge, ErrorBox, Loading, PageActions, Progress, Row, useData } from '../components/ui'
 
-const Ok = ({ ok }: { ok: boolean }) => (ok ? <CheckCircle2 className="ok-icon" size={16} /> : <XCircle className="err-icon" size={16} />)
+const Ok = ({ ok }: { ok: boolean }) => (ok ? <CheckCircle2 size={18} aria-label={t('c.yes')} /> : <XCircle size={18} aria-label={t('c.no')} />)
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="group">
+      <div className="group-head">
+        <h3>{title}</h3>
+      </div>
+      <div className="list">{children}</div>
+    </section>
+  )
+}
+
+function Gauge({ label, used, total }: { label: string; used: number; total: number }) {
+  return (
+    <div className="volume-row">
+      <div className="kv">
+        <span>{label}</span>
+        <span className="muted">
+          {bytes(used)} / {bytes(total)}
+        </span>
+      </div>
+      <Progress value={pct(used, total)} label={label} />
+    </div>
+  )
+}
 
 export default function Diagnostics() {
   const { data: d, error, reload } = useData<any>('/diagnostics')
@@ -28,158 +53,104 @@ export default function Diagnostics() {
 
   return (
     <div className="stack">
-      <div className="toolbar">
-        <button onClick={() => { reload(); loadLogs() }}>
-          <RefreshCcw size={16} /> {t('c.refresh')}
+      <PageActions>
+        <button onClick={() => { reload(); loadLogs() }} aria-label={t('c.refresh')}>
+          <RefreshCcw size={20} />
         </button>
+      </PageActions>
+      <section className="group">
         <a className="button primary" href="/api/diagnostics/export">
-          <Download size={16} /> {t('diag.export')}
+          <Download size={20} /> {t('diag.export')}
         </a>
-        <span className="muted small-text">{t('diag.exportHelp')}</span>
-      </div>
-      <div className="grid-2">
-        <Card title={t('diag.system')}>
-          <div className="kv-grid">
-            <span>{t('diag.version')}</span>
-            <span>
-              {d.version} ({d.build_arch})
-            </span>
-            <span>{t('diag.model')}</span>
-            <span>{d.system.model}</span>
-            <span>{t('diag.platform')}</span>
-            <span>{d.system.platform || '—'}</span>
-            <span>{t('diag.arch')}</span>
-            <span>{d.system.machine}</span>
-            <span>{t('diag.dsm')}</span>
-            <span>{d.system.dsm_version || '—'}</span>
-            <span>{t('diag.ips')}</span>
-            <span>{d.ips.join(', ') || '—'}</span>
-            <span>{t('dash.uptime')}</span>
-            <span>{duration(d.uptime_secs)}</span>
-            <span>{t('diag.load')}</span>
-            <span>{d.load ?? '—'}</span>
-            <span>{t('diag.ffmpeg')}</span>
-            <span>{d.ffmpeg ?? t('diag.notFound')}</span>
-            <span>DB</span>
-            <span>schema v{d.db_schema}</span>
-          </div>
-        </Card>
-        <Card title={t('diag.memory')}>
-          <div className="kv-grid">
-            <span>{t('diag.process')}</span>
-            <span>{mem.process_rss ? bytes(mem.process_rss) : '—'}</span>
-            <span>{t('diag.memory')}</span>
-            <span>{mem.total ? `${bytes(mem.total - mem.available)} / ${bytes(mem.total)}` : '—'}</span>
-          </div>
-          {mem.total > 0 && <Progress value={pct(mem.total - mem.available, mem.total)} />}
-          <h4>{t('diag.disk')}</h4>
-          {d.volumes.map((v: any) => (
-            <div key={v.path} className="volume-row">
-              <div className="kv">
-                <span>{v.path}</span>
-                <span className="muted">
-                  {bytes(v.available)} {t('dash.free')} / {bytes(v.total)}
-                </span>
-              </div>
-              <Progress value={pct(v.total - v.available, v.total)} />
-            </div>
+        <p className="note muted small-text">{t('diag.exportHelp')}</p>
+      </section>
+
+      {d.recent_errors.length > 0 && (
+        <Group title={t('diag.errors')}>
+          {d.recent_errors.map((e: any, i: number) => (
+            <Row key={i} title={e.message} sub={date(e.time)} value={<Badge kind={e.level === 'error' ? 'err' : 'warn'}>{e.level === 'error' ? t('c.error') : t('diag.warning')}</Badge>} />
           ))}
-          <div className="kv">
-            <span>Cache</span>
-            <span className="muted">{bytes(d.thumb_cache_bytes)}</span>
-          </div>
-        </Card>
-      </div>
+        </Group>
+      )}
 
-      <div className="grid-2">
-        <Card title={t('diag.ports')}>
-          <div className="kv-grid">
-            <span>Web</span>
-            <span>
-              {d.ports.web}/tcp ({d.ports.web_https ? 'HTTPS' : 'HTTP'}) <Ok ok={d.web.running} />
-            </span>
-            <span>{t('diag.multicast')}</span>
-            <span>
-              {d.ports.multicast_group}:{d.ports.discovery_udp}/udp <Ok ok={d.multicast.running} />
-            </span>
-            <span>{t('diag.https')}</span>
-            <span>
-              {d.ports.destinations.join(', ') || '—'}/tcp ({d.protocol.toUpperCase()})
-            </span>
-          </div>
-        </Card>
-        <Card title={t('diag.multicast')}>
-          <div className="kv-grid">
-            <span>{t('c.status')}</span>
-            <span>
-              <Ok ok={d.multicast.running} /> {d.multicast.error ?? (d.multicast.interfaces ?? []).join(', ')}
-            </span>
-            <span>{t('diag.sent')}</span>
-            <span>{d.multicast.announcements_sent}</span>
-            <span>{t('diag.received')}</span>
-            <span>{d.multicast.announcements_received}</span>
-            <span>{t('dev.lastSeen')}</span>
-            <span>{date(d.multicast.last_announce)}</span>
-          </div>
-        </Card>
-      </div>
-
-      <Card title={t('diag.perms')}>
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>{t('dest.alias')}</th>
-                <th>{t('c.path')}</th>
-                <th>{t('c.port')}</th>
-                <th className="hide-sm">{t('dest.fingerprint')}</th>
-                <th>{t('c.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.destinations.map((x: any) => (
-                <tr key={x.id}>
-                  <td>{x.alias}</td>
-                  <td>
-                    <span className="mono small-text">{x.path}</span>
-                    <div className="muted small-text">{x.mode}</div>
-                  </td>
-                  <td>{x.port}</td>
-                  <td className="hide-sm mono small-text" title={x.fingerprint}>
-                    {shortFp(x.fingerprint)}
-                  </td>
-                  <td>
-                    <Badge kind={x.writable ? 'ok' : 'err'}>{x.writable ? t('diag.writable') : t('diag.notWritable')}</Badge>{' '}
-                    {x.enabled && <Badge kind={x.listening ? 'ok' : 'err'}>{x.listening ? t('dest.listening') : x.error ?? t('dest.stopped')}</Badge>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="columns">
+        <div className="stack">
+          <Group title={t('diag.system')}>
+            <Row title={t('diag.model')} value={d.system.model} />
+            <Row title={t('diag.dsm')} value={d.system.dsm_version || '—'} />
+            <Row title={t('diag.version')} value={`${d.version} (${d.build_arch})`} />
+            <Row title={t('diag.platform')} value={[d.system.platform, d.system.machine].filter(Boolean).join(' · ') || '—'} />
+            <Row title={t('diag.ips')} value={d.ips.join(', ') || '—'} />
+            <Row title={t('dash.uptime')} value={duration(d.uptime_secs)} />
+            <Row title={t('diag.load')} value={d.load ?? '—'} />
+            <Row title={t('diag.ffmpeg')} value={d.ffmpeg ?? t('diag.notFound')} />
+            <Row title={t('diag.db')} value={`v${d.db_schema}`} />
+          </Group>
         </div>
-      </Card>
+        <div className="stack">
+          <section className="group">
+            <div className="group-head">
+              <h3>{t('diag.resources')}</h3>
+            </div>
+            <div className="card">
+              {mem.total > 0 && <Gauge label={t('diag.memory')} used={mem.total - mem.available} total={mem.total} />}
+              {d.volumes.map((v: any) => (
+                <Gauge key={v.path} label={v.path} used={v.total - v.available} total={v.total} />
+              ))}
+              <p className="muted small-text">
+                {t('diag.process')} : {mem.process_rss ? bytes(mem.process_rss) : '—'} · {t('diag.cache')} : {bytes(d.thumb_cache_bytes)}
+              </p>
+            </div>
+          </section>
+          <Group title={t('set.network')}>
+            <Row icon={<Ok ok={d.web.running} />} tone={d.web.running ? 'ok' : 'err'} title={t('diag.web')} value={`${d.ports.web}/tcp (${d.ports.web_https ? 'HTTPS' : 'HTTP'})`} />
+            <Row
+              icon={<Ok ok={d.multicast.running} />}
+              tone={d.multicast.running ? 'ok' : 'err'}
+              title={t('dash.discovery')}
+              sub={d.multicast.error ?? (d.multicast.interfaces ?? []).join(', ')}
+              value={`${d.ports.multicast_group}:${d.ports.discovery_udp}/udp`}
+            />
+            <Row title={t('diag.https')} value={`${d.ports.destinations.join(', ') || '—'}/tcp (${d.protocol.toUpperCase()})`} />
+            <Row title={t('diag.sent')} value={d.multicast.announcements_sent} />
+            <Row title={t('diag.received')} value={d.multicast.announcements_received} />
+            <Row title={t('diag.lastAnnounce')} value={date(d.multicast.last_announce)} />
+          </Group>
+        </div>
+      </div>
 
-      <Card title={t('diag.errors')}>
-        {d.recent_errors.length === 0 ? (
-          <p className="muted">{t('diag.noErrors')}</p>
-        ) : (
-          <ul className="error-list">
-            {d.recent_errors.map((e: any, i: number) => (
-              <li key={i}>
-                <Badge kind={e.level === 'error' ? 'err' : 'warn'}>{e.level}</Badge>
-                <span className="muted small-text">{date(e.time)}</span>
-                <span>{e.message}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {d.destinations.length > 0 && (
+        <Group title={t('nav.destinations')}>
+          {d.destinations.map((x: any) => (
+            <Row
+              key={x.id}
+              title={x.alias}
+              sub={
+                <>
+                  {x.path}
+                  <br />
+                  {[x.mode, `${t('c.port')} ${x.port}`, shortFp(x.fingerprint)].filter(Boolean).join(' · ')}
+                  <span className="badges" style={{ marginTop: 6 }}>
+                    <Badge kind={x.writable ? 'ok' : 'err'}>{x.writable ? t('diag.writable') : t('diag.notWritable')}</Badge>
+                    {x.enabled && <Badge kind={x.listening ? 'ok' : 'err'}>{x.listening ? t('dest.listening') : x.error ?? t('dest.stopped')}</Badge>}
+                  </span>
+                </>
+              }
+            />
+          ))}
+        </Group>
+      )}
 
-      <Card title={t('diag.logs')}>
-        <pre className="logs" ref={logRef}>
-          {logs.join('\n')}
-        </pre>
-      </Card>
+      <section className="group">
+        <div className="group-head">
+          <h3>{t('diag.logs')}</h3>
+        </div>
+        <div className="card">
+          <pre className="logs" ref={logRef} tabIndex={0}>
+            {logs.join('\n')}
+          </pre>
+        </div>
+      </section>
     </div>
   )
 }

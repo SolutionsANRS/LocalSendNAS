@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bytes } from '../format'
 
 export type Bar = { label: string; files: number; bytes: number }
@@ -7,18 +7,27 @@ export type Bar = { label: string; files: number; bytes: number }
 export function BarChart({ data, height = 180, metric }: { data: Bar[]; height?: number; metric: 'files' | 'bytes' }) {
   const [hover, setHover] = useState<number | null>(null)
   const max = Math.max(1, ...data.map((d) => d[metric]))
-  const w = 600
-  const pad = { l: 8, r: 8, t: 12, b: 26 }
+  const box = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(320)
+  useEffect(() => {
+    const o = new ResizeObserver((e) => setW(Math.max(200, e[0].contentRect.width)))
+    o.observe(box.current!)
+    return () => o.disconnect()
+  }, [])
+  const pad = { l: 0, r: 0, t: 22, b: 26 }
   const ih = height - pad.t - pad.b
   const slot = (w - pad.l - pad.r) / Math.max(1, data.length)
   const bw = Math.max(2, Math.min(28, slot - 2))
-  const step = Math.ceil(data.length / 8)
+  const step = Math.ceil(data.length / Math.max(2, Math.floor(w / 52)))
   return (
-    <div className="chart">
-      <svg viewBox={`0 0 ${w} ${height}`} role="img" aria-label="chart" preserveAspectRatio="none">
+    <div className="chart" ref={box}>
+      <svg width={w} height={height} role="img" aria-label={data.map((d) => `${d.label}: ${metric === 'files' ? d.files : bytes(d.bytes)}`).join(', ')}>
         {[0.25, 0.5, 0.75, 1].map((g) => (
           <line key={g} x1={pad.l} x2={w - pad.r} y1={pad.t + ih * (1 - g)} y2={pad.t + ih * (1 - g)} className="grid" />
         ))}
+        <text x={0} y={13} className="tick">
+          {metric === 'files' ? max : bytes(max)}
+        </text>
         <line x1={pad.l} x2={w - pad.r} y1={pad.t + ih} y2={pad.t + ih} className="axis" />
         {data.map((d, i) => {
           const h = Math.max(d[metric] > 0 ? 2 : 0, (d[metric] / max) * ih)
@@ -26,7 +35,7 @@ export function BarChart({ data, height = 180, metric }: { data: Bar[]; height?:
           const y = pad.t + ih - h
           const r = Math.min(4, bw / 2, h)
           return (
-            <g key={d.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+            <g key={d.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(i)}>
               <rect x={pad.l + i * slot} y={pad.t} width={slot} height={ih} fill="transparent" />
               {h > 0 && (
                 <path
@@ -44,7 +53,7 @@ export function BarChart({ data, height = 180, metric }: { data: Bar[]; height?:
         })}
       </svg>
       {hover !== null && data[hover] && (
-        <div className="chart-tip" style={{ left: `${((pad.l + hover * slot + slot / 2) / w) * 100}%` }}>
+        <div className="chart-tip" style={{ left: Math.min(w - 70, Math.max(70, pad.l + hover * slot + slot / 2)) }}>
           <strong>{data[hover].label}</strong>
           <span>
             {data[hover].files} · {bytes(data[hover].bytes)}

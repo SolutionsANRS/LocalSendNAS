@@ -1012,6 +1012,8 @@ where
         let mime = entry
             .mime
             .clone()
+            // A generic type says nothing: trust the extension instead.
+            .filter(|m| !m.is_empty() && m != "application/octet-stream")
             .or_else(|| Some(fsx::mime_for(&entry.name)));
         let size = entry.size as i64;
         let taken_s = taken.map(|t| t.format("%Y-%m-%dT%H:%M:%S").to_string());

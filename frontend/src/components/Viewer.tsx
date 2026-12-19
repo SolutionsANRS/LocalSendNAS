@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Download, Info, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ChevronLeft, ChevronRight, Download, Info, Trash2, X } from 'lucide-react'
 import { get, q } from '../api'
 import { t } from '../i18n'
 import { bytes, date } from '../format'
+import { useOverlay } from '../hooks'
+import { deletePaths } from './fileActions'
+import { Modal } from './ui'
 
 export type ViewItem = { path: string; name: string; kind: string; size: number; received_at?: string; taken_at?: string | null; sender?: string | null }
 
@@ -10,8 +14,9 @@ export type ViewItem = { path: string; name: string; kind: string; size: number;
 const IMG_OK = /\.(jpe?g|png|gif|webp|bmp|avif|svg)$/i
 const VIDEO_OK = /\.(mp4|m4v|webm|mov|ogv)$/i
 
-export function Viewer({ items, index, onIndex, onClose }: { items: ViewItem[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+export function Viewer({ items, index, onIndex, onClose, onDeleted }: { items: ViewItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; onDeleted?: (path: string) => void }) {
   const item = items[index]
+  useOverlay(onClose)
   const [info, setInfo] = useState(false)
   const [props, setProps] = useState<any>(null)
   const [imgFailed, setImgFailed] = useState(false)
@@ -24,46 +29,56 @@ export function Viewer({ items, index, onIndex, onClose }: { items: ViewItem[]; 
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (info) return
       if (e.key === 'ArrowRight' && index < items.length - 1) onIndex(index + 1)
       if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1)
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
-  }, [index, items.length, onClose, onIndex])
+  }, [index, items.length, info, onIndex])
 
-  // Swipe on touch screens.
-  const [touchX, setTouchX] = useState<number | null>(null)
+  // Swipe sideways to browse, down to close. Two fingers are left to the zoom.
+  const [touch, setTouch] = useState<{ x: number; y: number } | null>(null)
 
   const raw = '/api/fs/raw' + q({ path: item.path })
   const isVideo = item.kind === 'video'
   const native = isVideo ? VIDEO_OK.test(item.name) : IMG_OK.test(item.name)
 
-  return (
+  const remove = async () => {
+    if (await deletePaths([item.path])) {
+      onClose()
+      onDeleted?.(item.path)
+    }
+  }
+
+  return createPortal(
     <div
       className="viewer"
-      onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.name}
+      onTouchStart={(e) => setTouch(e.touches.length === 1 && (window.visualViewport?.scale ?? 1) < 1.05 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null)}
       onTouchEnd={(e) => {
-        if (touchX === null) return
-        const dx = e.changedTouches[0].clientX - touchX
-        if (dx < -60 && index < items.length - 1) onIndex(index + 1)
-        if (dx > 60 && index > 0) onIndex(index - 1)
-        setTouchX(null)
+        if (!touch || info) return
+        const dx = e.changedTouches[0].clientX - touch.x
+        const dy = e.changedTouches[0].clientY - touch.y
+        if (dy > 110 && Math.abs(dx) < dy / 2) onClose()
+        else if (dx < -60 && index < items.length - 1) onIndex(index + 1)
+        else if (dx > 60 && index > 0) onIndex(index - 1)
+        setTouch(null)
       }}
     >
-      <div className="viewer-top">
-        <span className="viewer-title">
-          {item.name} <span className="muted">· {bytes(item.size)} · {index + 1}/{items.length}</span>
-        </span>
-        <a className="icon-btn" href={'/api/fs/download' + q({ path: item.path })} title={t('c.download')}>
-          <Download size={20} />
-        </a>
-        <button className="icon-btn" onClick={() => setInfo(!info)} title={t('media.exif')}>
-          <Info size={20} />
+      <div className="viewer-bar">
+        <button onClick={onClose} aria-label={t('c.close')}>
+          <X size={24} />
         </button>
-        <button className="icon-btn" onClick={onClose} title={t('c.close')}>
-          <X size={22} />
-        </button>
+        <div className="viewer-title">
+          <div>{item.name}</div>
+          <div className="muted">
+            {index + 1} / {items.length} · {bytes(item.size)}
+          </div>
+        </div>
+        <span style={{ width: 44 }} />
       </div>
       <div className="viewer-stage">
         {index > 0 && (
@@ -87,9 +102,8 @@ export function Viewer({ items, index, onIndex, onClose }: { items: ViewItem[]; 
           </button>
         )}
         {info && (
-          <aside className="viewer-info">
-            <h4>{t('media.exif')}</h4>
-            <dl>
+          <Modal title={t('media.exif')} onClose={() => setInfo(false)}>
+            <dl className="props">
               {item.taken_at && (
                 <>
                   <dt>{t('media.taken')}</dt>
@@ -120,9 +134,23 @@ export function Viewer({ items, index, onIndex, onClose }: { items: ViewItem[]; 
                 </>
               )}
             </dl>
-          </aside>
+          </Modal>
         )}
       </div>
-    </div>
+      <div className="viewer-bar bottom">
+        <a className="button" href={'/api/fs/download' + q({ path: item.path })}>
+          <Download size={20} /> {t('c.download')}
+        </a>
+        <button onClick={() => setInfo(true)}>
+          <Info size={20} /> {t('c.details')}
+        </button>
+        {onDeleted && (
+          <button onClick={remove}>
+            <Trash2 size={20} /> {t('c.delete')}
+          </button>
+        )}
+      </div>
+    </div>,
+    document.body,
   )
 }

@@ -39,9 +39,9 @@ describe('i18n', () => {
 
   it('switches language and substitutes variables', () => {
     setLang('en')
-    expect(t('nav.dashboard')).toBe('Dashboard')
+    expect(t('nav.dashboard')).toBe('Home')
     setLang('fr')
-    expect(t('nav.dashboard')).toBe('Tableau de bord')
+    expect(t('nav.dashboard')).toBe('Accueil')
     expect(t('unknown.key')).toBe('unknown.key')
   })
 })

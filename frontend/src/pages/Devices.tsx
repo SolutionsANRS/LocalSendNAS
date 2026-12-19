@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Info, Pencil, ShieldAlert, ShieldCheck, Smartphone, Trash2, Wifi } from 'lucide-react'
+import { Laptop, Server, ShieldAlert, ShieldCheck, Smartphone, Wifi } from 'lucide-react'
 import { del, put } from '../api'
 import { t } from '../i18n'
 import { date, relative, shortFp } from '../format'
-import { Badge, Card, confirmDialog, CopyText, Empty, ErrorBox, Loading, Modal, toast, toastError, useData } from '../components/ui'
+import { Badge, confirmDialog, CopyText, Empty, ErrorBox, Loading, Modal, Row, toast, toastError, useData } from '../components/ui'
 
 type Device = {
   fingerprint: string
@@ -36,6 +36,7 @@ export default function Devices() {
     if (!(await confirmDialog(t('c.delete'), t('dev.deleteConfirm'), { danger: true }))) return
     try {
       await del(`/devices/${encodeURIComponent(d.fingerprint)}`)
+      setEdit(null)
       setData(data.filter((x) => x.fingerprint !== d.fingerprint))
     } catch (e) {
       toastError(e)
@@ -44,101 +45,53 @@ export default function Devices() {
 
   return (
     <div className="stack">
-      <div className="alert alert-info">
-        <Info size={18} />
-        <span>{t('dev.identityHelp')}</span>
-      </div>
-      <Card title={t('dev.known')}>
+      <section className="group">
         {data.length === 0 ? (
-          <Empty icon={<Smartphone size={36} />}>{t('dev.empty')}</Empty>
+          <div className="card">
+            <Empty icon={<Smartphone size={40} />}>{t('dev.empty')}</Empty>
+          </div>
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('c.name')}</th>
-                  <th className="hide-sm">{t('dest.fingerprint')}</th>
-                  <th className="hide-sm">{t('c.type')}</th>
-                  <th className="hide-sm">{t('dev.first')}</th>
-                  <th>{t('dev.lastSeen')}</th>
-                  <th className="num">{t('dev.count')}</th>
-                  <th>{t('dev.trust')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((d) => (
-                  <tr key={d.fingerprint}>
-                    <td>
-                      <strong>{d.alias}</strong>
-                      <div className="muted small-text">
-                        {d.device_model} {d.last_ip}
-                      </div>
-                      {d.note && <div className="small-text">{d.note}</div>}
-                    </td>
-                    <td className="hide-sm">
-                      <span className="mono small-text" title={d.fingerprint}>
-                        {shortFp(d.fingerprint)}
-                      </span>{' '}
-                      {d.verified ? (
-                        <Badge kind="ok">
-                          <ShieldCheck size={12} /> {t('dev.verified')}
-                        </Badge>
-                      ) : (
-                        <Badge>
-                          <ShieldAlert size={12} /> {t('dev.declared')}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="hide-sm">{d.device_type ?? '—'}</td>
-                    <td className="hide-sm" title={date(d.first_seen)}>
-                      {date(d.first_seen, false)}
-                    </td>
-                    <td title={date(d.last_seen)}>{relative(d.last_seen)}</td>
-                    <td className="num">{d.transfer_count}</td>
-                    <td>
-                      <Badge kind={trustKind[d.trust]}>{t('trust.' + d.trust)}</Badge>
-                    </td>
-                    <td className="row-actions">
-                      <button className="icon-btn" onClick={() => setEdit(d)} title={t('c.edit')}>
-                        <Pencil size={16} />
-                      </button>
-                      <button className="icon-btn" onClick={() => remove(d)} title={t('c.delete')}>
-                        <Trash2 size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="list">
+            {data.map((d) => (
+              <Row
+                key={d.fingerprint}
+                chevron
+                onClick={() => setEdit(d)}
+                tone={trustKind[d.trust]}
+                icon={deviceIcon(d.device_type)}
+                title={d.alias}
+                sub={[d.device_model, d.note, relative(d.last_seen)].filter(Boolean).join(' · ')}
+                value={d.trust === 'normal' ? undefined : <span className="small-text">{t('trust.' + d.trust)}</span>}
+              />
+            ))}
           </div>
         )}
-      </Card>
+        <p className="note muted small-text">{t('dev.identityHelp')}</p>
+      </section>
 
-      <Card title={t('dev.nearby')}>
-        {!nearby || nearby.length === 0 ? (
-          <p className="muted">{t('c.empty')}</p>
-        ) : (
-          <ul className="nearby">
+      {nearby && nearby.length > 0 && (
+        <section className="group">
+          <div className="group-head">
+            <h3>{t('dev.nearby')}</h3>
+          </div>
+          <div className="list">
             {nearby.map((n) => (
-              <li key={n.fingerprint}>
-                <Wifi size={16} />
-                <strong>{n.alias}</strong>
-                <span className="muted small-text">
-                  {n.device_model ?? n.device_type} · {n.ip}
-                  {n.port ? `:${n.port}` : ''} · v{n.version ?? '?'}
-                </span>
-                <span className="spacer" />
-                <span className="muted small-text">{relative(n.last_seen)}</span>
-              </li>
+              <Row
+                key={n.fingerprint}
+                icon={<Wifi size={18} />}
+                title={n.alias}
+                sub={[n.device_model ?? n.device_type, n.port ? `${n.ip}:${n.port}` : n.ip].filter(Boolean).join(' · ')}
+                value={<span className="small-text">{relative(n.last_seen)}</span>}
+              />
             ))}
-          </ul>
-        )}
-      </Card>
+          </div>
+        </section>
+      )}
       {edit && (
         <DeviceEditor
           device={edit}
           onClose={() => setEdit(null)}
+          onDelete={() => remove(edit)}
           onSaved={(d) => {
             setData(data.map((x) => (x.fingerprint === d.fingerprint ? d : x)))
             setEdit(null)
@@ -149,7 +102,11 @@ export default function Devices() {
   )
 }
 
-function DeviceEditor({ device, onClose, onSaved }: { device: Device; onClose: () => void; onSaved: (d: Device) => void }) {
+function deviceIcon(type?: string) {
+  return type === 'mobile' ? <Smartphone size={18} /> : type === 'server' || type === 'headless' ? <Server size={18} /> : <Laptop size={18} />
+}
+
+function DeviceEditor({ device, onClose, onSaved, onDelete }: { device: Device; onDelete: () => void; onClose: () => void; onSaved: (d: Device) => void }) {
   const [trust, setTrust] = useState(device.trust)
   const [all, setAll] = useState(!device.allowed_destinations || device.allowed_destinations.length === 0)
   const [allowed, setAllowed] = useState<string[]>(device.allowed_destinations ?? [])
@@ -177,13 +134,6 @@ function DeviceEditor({ device, onClose, onSaved }: { device: Device; onClose: (
         </>
       }
     >
-      <div className="field">
-        <span>{t('dest.fingerprint')}</span>
-        <div className="mono-row">
-          <code className="mono small-text">{device.fingerprint}</code>
-          <CopyText text={device.fingerprint} />
-        </div>
-      </div>
       <label className="field">
         <span>{t('dev.trust')}</span>
         <select value={trust} onChange={(e) => setTrust(e.target.value as Device['trust'])}>
@@ -216,6 +166,39 @@ function DeviceEditor({ device, onClose, onSaved }: { device: Device; onClose: (
         <span>{t('dev.note')}</span>
         <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
       </label>
+      <dl className="props">
+        <dt>{t('dest.fingerprint')}</dt>
+        <dd>
+          <code>{shortFp(device.fingerprint)}</code>{' '}
+          {device.verified ? (
+            <Badge kind="ok">
+              <ShieldCheck size={13} /> {t('dev.verified')}
+            </Badge>
+          ) : (
+            <Badge>
+              <ShieldAlert size={13} /> {t('dev.declared')}
+            </Badge>
+          )}
+        </dd>
+        {device.last_ip && (
+          <>
+            <dt>IP</dt>
+            <dd>{device.last_ip}</dd>
+          </>
+        )}
+        <dt>{t('dev.first')}</dt>
+        <dd>{date(device.first_seen)}</dd>
+        <dt>{t('dev.lastSeen')}</dt>
+        <dd>{date(device.last_seen)}</dd>
+        <dt>{t('dev.count')}</dt>
+        <dd>{device.transfer_count}</dd>
+      </dl>
+      <div className="actions">
+        <CopyText text={device.fingerprint} label={t('dev.copyFp')} />
+        <button className="plain is-danger" onClick={onDelete}>
+          {t('dev.forget')}
+        </button>
+      </div>
     </Modal>
   )
 }
