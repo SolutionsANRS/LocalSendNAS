@@ -18,8 +18,6 @@ export function CodeInput({ label, value, onChange, autoFocus, isNew, disabled, 
         type="password"
         inputMode="numeric"
         pattern="[0-9]*"
-        maxLength={6}
-        placeholder="••••••"
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
         autoComplete={isNew ? 'new-password' : 'current-password'}
