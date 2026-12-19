@@ -10,6 +10,11 @@ Chaque version publiée doit donc avoir sa section `## [X.Y.Z]` avant de créer 
 
 ## [Non publié]
 
+## [1.0.1]
+
+### Corrigé
+- L'application ne démarrait pas depuis le Centre de paquets : le script de service renvoyait une erreur à la vérification que DSM fait avant le démarrage (`prestart`) et avant l'arrêt (`prestop`).
+
 ## [1.0.0]
 
 Première version.

@@ -65,6 +65,11 @@ stop_daemon() {
 }
 
 case "$1" in
+    prestart|prestop)
+        # DSM calls these before start/stop (INFO precheckstartstop="yes") and
+        # gives up when the exit code is not 0. Nothing to check here.
+        exit 0
+        ;;
     start)
         start_daemon
         exit $?

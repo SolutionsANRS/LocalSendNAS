@@ -136,6 +136,7 @@ jobs:
           fi
           echo "$OUT"
           echo "$OUT" | grep -q "LocalSendNAS ${{ needs.check.outputs.version }} (${{ matrix.arch }})"
+          sh tests/service-start.sh "$BIN" ${{ matrix.qemu }}
       - name: Build SPK (DSM 7 and DSM 6.2)
         run: |
           for dsm in 7 6; do

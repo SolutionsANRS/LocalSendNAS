@@ -116,3 +116,19 @@ jobs:
             armv7) sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user >/dev/null && qemu-arm "$BIN" version ;;
             aarch64) sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user >/dev/null && qemu-aarch64 "$BIN" version ;;
           esac
+      - name: Start the service the way DSM does
+        run: |
+          BIN=backend/target/${{ matrix.target }}/release/localsendnas
+          case "${{ matrix.arch }}" in
+            x86_64) sh tests/service-start.sh "$BIN" ;;
+            armv7) sh tests/service-start.sh "$BIN" qemu-arm ;;
+            aarch64) sh tests/service-start.sh "$BIN" qemu-aarch64 ;;
+          esac
+      - name: Start it without the system calls of recent kernels
+        if: matrix.arch == 'x86_64'
+        run: |
+          BIN=backend/target/${{ matrix.target }}/release/localsendnas
+          # Same test without the system calls that Linux 3.10 (DSM on the DS216) lacks.
+          sudo systemd-run --wait --pipe --quiet --working-directory="$PWD" -p SystemCallErrorNumber=ENOSYS \
+            -p "SystemCallFilter=~getrandom statx copy_file_range renameat2 preadv2 pwritev2 openat2 close_range clone3 faccessat2 epoll_pwait2 memfd_create pidfd_open io_uring_setup" \
+            sh tests/service-start.sh "$BIN"
