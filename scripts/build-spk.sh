@@ -105,7 +105,7 @@ MD5="$(md5sum "$SPK/package.tgz" | cut -d' ' -f1)"
     echo "displayname=\"LocalSendNAS\""
     echo "description=\"Turns the NAS into a permanent LocalSend receiver: receive photos, videos and files from the official LocalSend apps (iOS, Android, Windows, macOS, Linux) on your local network, without Docker.\""
     echo "description_fre=\"Fait du NAS un récepteur LocalSend permanent : recevez photos, vidéos et fichiers depuis les applications LocalSend officielles (iOS, Android, Windows, macOS, Linux) sur le réseau local, sans Docker.\""
-    echo "maintainer=\"LocalSendNAS\""
+    echo "maintainer=\"Solutions ANRS\""
     if [ -n "$REPO" ]; then
         echo "maintainer_url=\"https://github.com/${REPO}\""
         echo "support_url=\"https://github.com/${REPO}/issues\""

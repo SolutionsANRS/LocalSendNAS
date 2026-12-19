@@ -14,6 +14,7 @@ Chaque version publiée doit donc avoir sa section `## [X.Y.Z]` avant de créer 
 
 ### Corrigé
 - Source de paquets locale : l'identifiant annoncé ne correspondait pas à celui du paquet installé, le Centre de paquets pouvait donc ne pas proposer la mise à jour. La mise à jour silencieuse est aussi déclarée, comme dans le paquet.
+- Le développeur affiché dans DSM est maintenant Solutions ANRS.
 
 ## [1.0.1]
 
