@@ -1,0 +1,34 @@
+# Build outputs
+/backend/target/
+/frontend/node_modules/
+/frontend/dist/
+/dist/
+/build/
+*.spk
+*.tgz
+
+# Runtime data (never commit)
+/.dev/
+/data/
+/backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Secrets and private keys (never commit)
+/.secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+.env
+.env.*
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

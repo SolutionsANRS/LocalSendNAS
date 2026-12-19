@@ -1,0 +1,203 @@
+name: Release
+
+# Runs when a version tag is pushed (vX.Y.Z, or vX.Y.Z-beta.N for a
+# pre-release), or by hand from the Actions tab ("Run workflow", version to
+# publish): the tag is then created on the published commit.
+# Nothing is published unless every check passes.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier, sans le v (ex. 1.0.0 ou 1.1.0-beta.1). Doit correspondre à Cargo.toml, package.json et CHANGELOG.md.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Version, quality and tests
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Tag must match the versions in the source
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then TAG="${{ inputs.version }}"; else TAG="${GITHUB_REF_NAME#v}"; fi
+          TAG="${TAG#v}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && git ls-remote --exit-code --tags origin "refs/tags/v$TAG" >/dev/null 2>&1; then
+            echo "::error::La version v$TAG existe déjà"; exit 1
+          fi
+          CARGO=$(grep -m1 '^version' backend/Cargo.toml | cut -d'"' -f2)
+          NPM=$(node -p "require('./frontend/package.json').version")
+          echo "tag=$TAG cargo=$CARGO npm=$NPM"
+          [ "$TAG" = "$CARGO" ] || { echo "::error::Le tag v$TAG ne correspond pas à backend/Cargo.toml ($CARGO)"; exit 1; }
+          [ "$TAG" = "$NPM" ] || { echo "::error::Le tag v$TAG ne correspond pas à frontend/package.json ($NPM)"; exit 1; }
+          grep -q "^## \[$TAG\]" CHANGELOG.md || { echo "::error::CHANGELOG.md n'a pas de section [$TAG]"; exit 1; }
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+          case "$TAG" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+      - name: Update public key must be present
+        run: test -s keys/update-signing.pub
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Backend
+        working-directory: backend
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --all-targets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 3
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: armv7
+            target: armv7-unknown-linux-musleabihf
+            qemu: qemu-arm-static
+          - arch: aarch64
+            target: aarch64-unknown-linux-musl
+            qemu: qemu-aarch64-static
+          - arch: x86_64
+            target: x86_64-unknown-linux-musl
+            qemu: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+          key: release-${{ matrix.target }}
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - run: cargo install cargo-zigbuild --locked
+      - name: Compile
+        working-directory: backend
+        env:
+          # Default update source = this repository (still editable in the settings).
+          LSN_DEFAULT_REPO: ${{ github.repository }}
+          LSN_BUILD_ARCH: ${{ matrix.arch }}
+        run: |
+          cargo zigbuild --release --bin localsendnas --target ${{ matrix.target }}
+          cargo build --release --bin lsn-release
+      - name: Smoke test the binary
+        run: |
+          BIN=backend/target/${{ matrix.target }}/release/localsendnas
+          file "$BIN" | tee /dev/stderr | grep -q "statically linked\|static-pie linked"
+          if [ -n "${{ matrix.qemu }}" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static >/dev/null
+            OUT=$(${{ matrix.qemu }} "$BIN" version)
+          else
+            OUT=$("$BIN" version)
+          fi
+          echo "$OUT"
+          echo "$OUT" | grep -q "LocalSendNAS ${{ needs.check.outputs.version }} (${{ matrix.arch }})"
+      - name: Build SPK (DSM 7 and DSM 6.2)
+        run: |
+          for dsm in 7 6; do
+            bash scripts/build-spk.sh --arch ${{ matrix.arch }} --dsm $dsm \
+              --bin backend/target/${{ matrix.target }}/release/localsendnas \
+              --version "${{ needs.check.outputs.version }}" --repo "${{ github.repository }}" \
+              --release-tool backend/target/release/lsn-release --out dist
+          done
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spk-${{ matrix.arch }}
+          path: dist/*.spk
+          retention-days: 7
+
+  publish:
+    name: Sign and publish
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: spk-*
+          path: dist
+          merge-multiple: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Build the release tool
+        working-directory: backend
+        run: cargo build --release --bin lsn-release
+      - name: Manifest, signature, checksums
+        env:
+          LSN_UPDATE_SIGNING_KEY: ${{ secrets.LSN_UPDATE_SIGNING_KEY }}
+        run: |
+          [ -n "$LSN_UPDATE_SIGNING_KEY" ] || { echo "::error::Secret LSN_UPDATE_SIGNING_KEY manquant"; exit 1; }
+          VERSION="${{ needs.check.outputs.version }}"
+          TOOL=backend/target/release/lsn-release
+          # Release notes = the CHANGELOG section of this version.
+          awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {p=1; next} /^## \[/ {p=0} p' CHANGELOG.md > notes.md
+          $TOOL manifest --version "$VERSION" --repo "${{ github.repository }}" --dir dist --notes notes.md > dist/manifest.json
+          $TOOL sign dist/manifest.json --key-env LSN_UPDATE_SIGNING_KEY > dist/manifest.json.sig
+          # Never publish something the installed NAS would refuse.
+          $TOOL verify dist/manifest.json dist/manifest.json.sig keys/update-signing.pub
+          (cd dist && sha256sum *.spk manifest.json > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ needs.check.outputs.version }}"
+          FLAGS=""
+          [ "${{ needs.check.outputs.prerelease }}" = "true" ] && FLAGS="--prerelease"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            FLAGS="$FLAGS --target $GITHUB_SHA"
+          else
+            FLAGS="$FLAGS --verify-tag"
+          fi
+          gh release create "v$VERSION" dist/*.spk dist/manifest.json dist/manifest.json.sig dist/SHA256SUMS \
+            --title "LocalSendNAS $VERSION" --notes-file notes.md $FLAGS

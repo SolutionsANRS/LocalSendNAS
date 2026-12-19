@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="LocalSendNAS">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0e5fa8"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <!-- NAS enclosure -->
+  <rect x="62" y="104" width="132" height="104" rx="18" fill="#ffffff"/>
+  <rect x="80" y="126" width="96" height="14" rx="7" fill="#0e5fa8" opacity="0.85"/>
+  <rect x="80" y="152" width="96" height="14" rx="7" fill="#0e5fa8" opacity="0.55"/>
+  <circle cx="90" cy="186" r="6" fill="#14b8a6"/>
+  <circle cx="110" cy="186" r="6" fill="#14b8a6" opacity="0.6"/>
+  <!-- LocalSend waves -->
+  <circle cx="128" cy="92" r="9" fill="#ffffff"/>
+  <path d="M108.7 77 A30 30 0 0 1 147.3 77" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <path d="M93.3 58.6 A54 54 0 0 1 162.7 58.6" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" opacity="0.8"/>
+</svg>

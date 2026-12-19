@@ -1,0 +1,22 @@
+#!/bin/sh
+# Before an upgrade (the service is already stopped).
+# 1. Take a consistent backup of the database with the installed binary, so
+#    that a failed upgrade can be rolled back ("localsendnas restore NAME").
+# 2. DSM 6.2 only: the data lives in target/var, which DSM replaces during the
+#    upgrade, so it is moved aside and brought back by postupgrade.
+. "$(dirname "$0")/common"
+
+if [ -x "${PKGDEST}/bin/localsendnas" ] && [ -f "${VAR}/localsendnas.db" ]; then
+    LSN_LOG_STDERR=0 "${PKGDEST}/bin/localsendnas" backup --data "${VAR}" >/dev/null 2>&1 \
+        && log_msg "database backup made before upgrade" \
+        || log_msg "warning: backup before upgrade failed"
+fi
+
+if [ -z "${SYNOPKG_PKGVAR}" ] && [ -n "${SYNOPKG_TEMP_UPGRADE_FOLDER}" ] && [ -d "${PKGDEST}/var" ]; then
+    rm -rf "${SYNOPKG_TEMP_UPGRADE_FOLDER}/var"
+    if ! mv "${PKGDEST}/var" "${SYNOPKG_TEMP_UPGRADE_FOLDER}/var"; then
+        echo "Impossible de sauvegarder les données de LocalSendNAS avant la mise à jour." > "${SYNOPKG_TEMP_LOGFILE:-/dev/null}"
+        exit 1
+    fi
+fi
+exit 0

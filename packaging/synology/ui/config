@@ -1,0 +1,16 @@
+{
+    ".url": {
+        "SYNO.SDS._ThirdParty.App.localsendnas": {
+            "type": "url",
+            "icon": "images/icon_{0}.png",
+            "title": "LocalSendNAS",
+            "desc": "Réception LocalSend",
+            "allUsers": false,
+            "grantPrivilege": "local",
+            "advanceGrantPrivilege": true,
+            "protocol": "http",
+            "port": "53380",
+            "url": "/"
+        }
+    }
+}

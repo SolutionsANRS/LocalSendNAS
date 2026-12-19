@@ -1,0 +1,12 @@
+[{
+    "step_title": "Uninstall LocalSendNAS",
+    "items": [{
+        "type": "multiselect",
+        "desc": "Received photos, videos and documents are NEVER deleted: they stay in your shared folders. By default the settings (destinations, LocalSend identities, trusted devices, administrator account) are kept in the hidden folder .localsendnas of the LocalSend shared folder and restored if you reinstall.",
+        "subitems": [{
+            "key": "wizard_delete_data",
+            "desc": "Also delete the LocalSendNAS settings and database (cannot be undone)",
+            "defaultValue": false
+        }]
+    }]
+}]

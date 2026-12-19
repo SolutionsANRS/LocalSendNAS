@@ -1,0 +1,7 @@
+# Files run or read on the NAS (Linux) must keep LF line endings, even when
+# the repository is checked out on Windows with core.autocrlf=true.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.PNG binary
+*.ico binary

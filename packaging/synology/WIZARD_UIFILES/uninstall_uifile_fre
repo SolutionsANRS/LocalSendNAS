@@ -1,0 +1,12 @@
+[{
+    "step_title": "Désinstaller LocalSendNAS",
+    "items": [{
+        "type": "multiselect",
+        "desc": "Les photos, vidéos et documents reçus ne sont JAMAIS supprimés : ils restent dans vos dossiers partagés. Par défaut, les paramètres (destinations, identités LocalSend, appareils autorisés, compte administrateur) sont conservés dans le dossier caché .localsendnas du dossier partagé LocalSend et restaurés en cas de réinstallation.",
+        "subitems": [{
+            "key": "wizard_delete_data",
+            "desc": "Supprimer aussi les paramètres et la base de données de LocalSendNAS (irréversible)",
+            "defaultValue": false
+        }]
+    }]
+}]

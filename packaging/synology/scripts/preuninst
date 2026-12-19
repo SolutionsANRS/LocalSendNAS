@@ -1,0 +1,26 @@
+#!/bin/sh
+# Before uninstalling (not on upgrade): keep the configuration unless the
+# administrator explicitly ticked "delete settings and database" in the
+# uninstall wizard. Received photos, videos and documents are never deleted:
+# they live in shared folders that the package does not remove.
+. "$(dirname "$0")/common"
+
+if [ "${SYNOPKG_PKG_STATUS}" = "UPGRADE" ]; then
+    exit 0
+fi
+
+if [ "${wizard_delete_data}" = "true" ]; then
+    log_msg "settings and database will be deleted (administrator choice)"
+    exit 0
+fi
+
+SAVED="$(saved_config_dir)"
+if [ -n "${SAVED}" ] && [ -f "${VAR}/localsendnas.db" ]; then
+    rm -rf "${SAVED}"
+    if copy_config "${VAR}" "${SAVED}"; then
+        log_msg "configuration kept in ${SAVED}"
+    else
+        log_msg "could not save the configuration to ${SAVED}"
+    fi
+fi
+exit 0

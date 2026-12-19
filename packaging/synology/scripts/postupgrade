@@ -1,0 +1,11 @@
+#!/bin/sh
+# After an upgrade. DSM 6.2 only: bring back the data moved aside by preupgrade.
+# The database schema is migrated by the new version on its first start (a
+# backup was taken just before the upgrade).
+. "$(dirname "$0")/common"
+
+if [ -z "${SYNOPKG_PKGVAR}" ] && [ -n "${SYNOPKG_TEMP_UPGRADE_FOLDER}" ] && [ -d "${SYNOPKG_TEMP_UPGRADE_FOLDER}/var" ]; then
+    rm -rf "${PKGDEST}/var"
+    mv "${SYNOPKG_TEMP_UPGRADE_FOLDER}/var" "${PKGDEST}/var" || exit 1
+fi
+exit 0

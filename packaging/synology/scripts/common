@@ -1,0 +1,47 @@
+#!/bin/sh
+# Shared helpers for the LocalSendNAS installer scripts (sourced, not run).
+
+PKG="localsendnas"
+PKGDEST="${SYNOPKG_PKGDEST:-/var/packages/${PKG}/target}"
+VAR="${SYNOPKG_PKGVAR:-${PKGDEST}/var}"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [${PKG}] $*" >> "${SYNOPKG_TEMP_LOGFILE:-/dev/null}" 2>/dev/null
+}
+
+# Path of the LocalSend shared folder of the package (DSM 7 data-share).
+share_dir() {
+    if [ -e "/var/packages/${PKG}/shares/LocalSend" ]; then
+        readlink -f "/var/packages/${PKG}/shares/LocalSend" 2>/dev/null
+    fi
+}
+
+# Folder where the configuration is kept across an uninstall/reinstall when the
+# administrator chose to keep it. Hidden and ignored by LocalSendNAS itself
+# (never shown in the explorer, never writable by LocalSend devices).
+saved_config_dir() {
+    SHARE="$(share_dir)"
+    if [ -n "${SHARE}" ]; then
+        echo "${SHARE}/.localsendnas/saved-config"
+    fi
+}
+
+# Files that make up the configuration (database, web certificate, backups).
+# Thumbnails, logs and downloaded updates are caches and are not kept.
+copy_config() {
+    SRC="$1"
+    DST="$2"
+    mkdir -p "${DST}" || return 1
+    chmod 700 "${DST}" 2>/dev/null
+    for f in localsendnas.db web-tls.pem web-tls.key; do
+        if [ -f "${SRC}/${f}" ]; then
+            cp -p "${SRC}/${f}" "${DST}/${f}" || return 1
+            chmod 600 "${DST}/${f}" 2>/dev/null
+        fi
+    done
+    if [ -d "${SRC}/backups" ]; then
+        mkdir -p "${DST}/backups"
+        cp -p "${SRC}/backups/"* "${DST}/backups/" 2>/dev/null
+    fi
+    return 0
+}

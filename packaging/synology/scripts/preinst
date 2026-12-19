@@ -1,0 +1,3 @@
+#!/bin/sh
+# Nothing to prepare: the data folder is created on first start.
+exit 0

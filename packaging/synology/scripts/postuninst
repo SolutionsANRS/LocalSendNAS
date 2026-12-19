@@ -1,0 +1,18 @@
+#!/bin/sh
+# After uninstalling (not on upgrade). DSM removes the package folders itself.
+# The configuration copy made by preuninst stays in the LocalSend shared folder
+# unless the administrator asked to delete everything.
+. "$(dirname "$0")/common"
+
+if [ "${SYNOPKG_PKG_STATUS}" = "UPGRADE" ]; then
+    exit 0
+fi
+
+if [ "${wizard_delete_data}" = "true" ]; then
+    rm -rf "${VAR}" 2>/dev/null
+    SAVED="$(saved_config_dir)"
+    if [ -n "${SAVED}" ]; then
+        rm -rf "${SAVED}" 2>/dev/null
+    fi
+fi
+exit 0

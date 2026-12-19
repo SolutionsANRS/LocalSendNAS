@@ -1,0 +1,19 @@
+#!/bin/sh
+# After a fresh install: if the administrator kept the configuration when the
+# package was last uninstalled, bring it back (destinations, identities,
+# trusted devices, administrator account). Received files are never touched.
+. "$(dirname "$0")/common"
+
+SAVED="$(saved_config_dir)"
+mkdir -p "${VAR}"
+chmod 700 "${VAR}" 2>/dev/null
+
+if [ -n "${SAVED}" ] && [ -f "${SAVED}/localsendnas.db" ] && [ ! -f "${VAR}/localsendnas.db" ]; then
+    if copy_config "${SAVED}" "${VAR}"; then
+        log_msg "configuration restored from ${SAVED}"
+        rm -rf "${SAVED}"
+    else
+        log_msg "could not restore the saved configuration from ${SAVED}"
+    fi
+fi
+exit 0

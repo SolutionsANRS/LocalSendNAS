@@ -1,0 +1,15 @@
+{
+    "port-config": {
+        "protocol-file": "app/localsendnas.sc"
+    },
+    "data-share": {
+        "shares": [
+            {
+                "name": "LocalSend",
+                "permission": {
+                    "rw": ["localsendnas"]
+                }
+            }
+        ]
+    }
+}
