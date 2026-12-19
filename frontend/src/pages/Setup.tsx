@@ -3,6 +3,7 @@ import { Check, HardDrive } from 'lucide-react'
 import { get, post, setCsrf } from '../api'
 import { setLang, t, useLang } from '../i18n'
 import { bytes } from '../format'
+import { CodeInput, isCode } from '../components/CodeInput'
 import { ErrorBox, Loading, Spinner, Switch } from '../components/ui'
 
 type Info = {
@@ -19,9 +20,8 @@ export default function Setup({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0)
   const [busy, setBusy] = useState(false)
   const [f, setF] = useState({
-    username: 'admin',
-    password: '',
-    password2: '',
+    code: '',
+    code2: '',
     device_name: 'NAS',
     destination_alias: '',
     receive_folder: '',
@@ -46,7 +46,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
 
   const steps = [t('setup.step.account'), t('setup.step.nas'), t('setup.step.security'), t('setup.step.updates')]
   const valid = [
-    f.username.trim() && f.password.length >= 8 && f.password === f.password2,
+    isCode(f.code) && f.code === f.code2,
     f.device_name.trim() && f.receive_folder.trim(),
     !f.pin || /^[A-Za-z0-9]{1,32}$/.test(f.pin),
     true,
@@ -80,7 +80,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
     <div className="auth-page">
       <div className="setup-card">
         <div className="setup-head">
-          <img src="/logo.svg" alt="" width={48} height={48} />
+          <img src="/logo.svg" alt="" width={56} height={56} />
           <div>
             <h1>{t('setup.title')}</h1>
             <p className="muted">{t('setup.intro')}</p>
@@ -101,20 +101,9 @@ export default function Setup({ onDone }: { onDone: () => void }) {
 
         {step === 0 && (
           <div className="form-grid">
-            <label className="field">
-              <span>{t('login.username')}</span>
-              <input value={f.username} onChange={(e) => set('username', e.target.value)} autoComplete="username" />
-            </label>
-            <label className="field">
-              <span>{t('login.password')}</span>
-              <input type="password" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" />
-              {f.password && f.password.length < 8 && <small className="err-text">{t('setup.pwshort')}</small>}
-            </label>
-            <label className="field">
-              <span>{t('setup.password2')}</span>
-              <input type="password" value={f.password2} onChange={(e) => set('password2', e.target.value)} autoComplete="new-password" />
-              {f.password2 && f.password !== f.password2 && <small className="err-text">{t('setup.pwmismatch')}</small>}
-            </label>
+            <CodeInput label={t('login.newCode')} value={f.code} onChange={(v) => set('code', v)} isNew autoFocus />
+            <CodeInput label={t('login.code2')} value={f.code2} onChange={(v) => set('code2', v)} isNew error={isCode(f.code2) && f.code !== f.code2 ? t('login.codeMismatch') : null} />
+            <p className="muted small-text full">{t('setup.code.help')}</p>
           </div>
         )}
 

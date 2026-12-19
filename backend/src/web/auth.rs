@@ -1,4 +1,4 @@
-//! Administration authentication: Argon2id password hashes, server-side
+//! Administration authentication: 6-digit access code (Argon2id hash), server-side
 //! sessions (HttpOnly cookie), CSRF token, login throttling.
 
 use super::ApiError;
@@ -24,7 +24,13 @@ pub const COOKIE: &str = "lsn_session";
 pub struct AuthState {
     failures: Mutex<HashMap<IpAddr, (u32, Instant)>>,
     global: Mutex<(u32, Option<Instant>)>,
+    gate: Mutex<()>,
 }
+
+/// All addresses together: with 10^6 codes this keeps guessing out of reach
+/// even for someone who changes address at each attempt.
+const GLOBAL_MAX: u32 = 20;
+const GLOBAL_WINDOW: Duration = Duration::from_secs(3600);
 
 impl AuthState {
     /// Returns the remaining lock time if this IP must wait.
@@ -41,22 +47,34 @@ impl AuthState {
             }
         }
         let g = self.global.lock();
-        if g.0 >= 50
+        if g.0 >= GLOBAL_MAX
             && let Some(t) = g.1
-            && t.elapsed() < Duration::from_secs(300)
+            && t.elapsed() < GLOBAL_WINDOW
         {
-            return Some(Duration::from_secs(300) - t.elapsed());
+            return Some(GLOBAL_WINDOW - t.elapsed());
         }
         None
     }
 
-    pub fn failure(&self, ip: IpAddr) {
+    /// Start an attempt: refused while locked, otherwise counted as a failure
+    /// until `success` is called. Counting first prevents a burst of parallel
+    /// requests from testing many codes at once.
+    pub fn begin(&self, ip: IpAddr) -> Result<(), Duration> {
+        let _one = self.gate.lock();
+        if let Some(wait) = self.locked(ip) {
+            return Err(wait);
+        }
+        self.failure(ip);
+        Ok(())
+    }
+
+    fn failure(&self, ip: IpAddr) {
         let mut f = self.failures.lock();
         let e = f.entry(ip).or_insert((0, Instant::now()));
         e.0 += 1;
         e.1 = Instant::now();
         let mut g = self.global.lock();
-        if g.1.is_none_or(|t| t.elapsed() > Duration::from_secs(300)) {
+        if g.1.is_none_or(|t| t.elapsed() > GLOBAL_WINDOW) {
             *g = (0, Some(Instant::now()));
         }
         g.0 += 1;
@@ -64,6 +82,8 @@ impl AuthState {
 
     pub fn success(&self, ip: IpAddr) {
         self.failures.lock().remove(&ip);
+        let mut g = self.global.lock();
+        g.0 = g.0.saturating_sub(1);
     }
 }
 
@@ -81,14 +101,19 @@ pub fn verify_password(pw: &str, hash: &str) -> bool {
         .unwrap_or(false)
 }
 
-pub fn validate_password(pw: &str) -> Result<(), ApiError> {
-    if pw.chars().count() < 8 || pw.len() > 256 {
+pub fn validate_code(code: &str) -> Result<(), ApiError> {
+    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
         return Err(ApiError::bad(
-            "password_policy",
-            "Le mot de passe doit contenir au moins 8 caractères.",
+            "code_policy",
+            "Le code doit contenir exactement 6 chiffres.",
         ));
     }
     Ok(())
+}
+
+/// False after an update from a version that used a user name and a password.
+pub fn code_is_set(db: &crate::db::Db) -> bool {
+    matches!(db.get_setting("admin_code"), Ok(Some(v)) if v == "1")
 }
 
 pub fn random_hex(n: usize) -> String {
@@ -247,6 +272,30 @@ mod tests {
         assert!(verify_password("correct horse", &h));
         assert!(!verify_password("wrong", &h));
         assert!(!verify_password("x", "not a hash"));
+    }
+
+    #[test]
+    fn code_format() {
+        assert!(validate_code("012345").is_ok());
+        for bad in ["", "12345", "1234567", "12a456", "１２３４５６"] {
+            assert!(validate_code(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn attempts_are_limited_across_addresses() {
+        let a = AuthState::default();
+        let ok = (0..100u8)
+            .filter(|i| a.begin(IpAddr::from([10, 0, 0, *i])).is_ok())
+            .count();
+        assert_eq!(ok as u32, GLOBAL_MAX);
+        // successful sign-ins are not counted
+        let b = AuthState::default();
+        let ip = IpAddr::from([10, 0, 0, 1]);
+        for _ in 0..100 {
+            b.begin(ip).unwrap();
+            b.success(ip);
+        }
     }
 
     #[test]

@@ -151,10 +151,10 @@ fn dsm_ge(a: (u32, u32, u32), b: (u32, u32, u32)) -> bool {
 pub fn verify_manifest(manifest: &[u8], sig_b64: &str, pubkey_b64: &str) -> Result<Manifest> {
     let pk = base64::engine::general_purpose::STANDARD
         .decode(pubkey_b64.trim())
-        .context("clÃ© publique de mise Ã  jour absente ou invalide")?;
+        .context("clé publique de mise à jour absente ou invalide")?;
     let pk: [u8; 32] = pk
         .try_into()
-        .map_err(|_| anyhow!("clÃ© publique invalide"))?;
+        .map_err(|_| anyhow!("clé publique invalide"))?;
     let key = VerifyingKey::from_bytes(&pk)?;
     let sig = base64::engine::general_purpose::STANDARD
         .decode(sig_b64.trim())
@@ -221,19 +221,19 @@ pub fn check_upgrade(
     let cur = semver::Version::parse(installed).map_err(|e| e.to_string())?;
     let new = semver::Version::parse(&m.version).map_err(|e| e.to_string())?;
     if channel == UpdateChannel::Stable && (!new.pre.is_empty() || m.channel != "stable") {
-        return Err("prÃ©version refusÃ©e sur le canal Stable".into());
+        return Err("préversion refusée sur le canal Stable".into());
     }
     if let Some(min) = &m.min_upgrade_from
         && let Ok(min) = semver::Version::parse(min)
         && cur < min
     {
         return Err(format!(
-            "la version installÃ©e est trop ancienne : installez d'abord la version {min}"
+            "la version installée est trop ancienne : installez d'abord la version {min}"
         ));
     }
     let ord = new.cmp(&cur);
     if ord == std::cmp::Ordering::Less && !allow_downgrade {
-        return Err("rÃ©trogradation non autorisÃ©e".into());
+        return Err("rétrogradation non autorisée".into());
     }
     Ok(ord)
 }
@@ -298,7 +298,7 @@ impl Updater {
         let _g = self
             .lock
             .try_lock()
-            .map_err(|_| anyhow!("une opÃ©ration de mise Ã  jour est dÃ©jÃ  en cours"))?;
+            .map_err(|_| anyhow!("une opération de mise à jour est déjà en cours"))?;
         self.status.lock().checking = true;
         let r = self.check_inner(app).await;
         let mut st = self.status.lock();
@@ -317,11 +317,11 @@ impl Updater {
     async fn check_inner(&self, app: &App) -> Result<()> {
         let s = app.settings.read().clone();
         if s.update_repo.is_empty() {
-            bail!("aucun dÃ©pÃ´t GitHub configurÃ© (ParamÃ¨tres > Mises Ã  jour)");
+            bail!("aucun dépôt GitHub configuré (Paramètres > Mises à jour)");
         }
         if crate::config::update_public_key().is_empty() {
             bail!(
-                "cette version n'intÃ¨gre pas de clÃ© publique de mise Ã  jour (compilation locale) : la vÃ©rification des signatures est impossible"
+                "cette version n'intègre pas de clé publique de mise à jour (compilation locale) : la vérification des signatures est impossible"
             );
         }
         let client = http_client()?;
@@ -339,7 +339,7 @@ impl Updater {
         let resp = req.send().await.context("GitHub injoignable")?;
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
             bail!(
-                "dÃ©pÃ´t {} introuvable (dÃ©pÃ´t privÃ© : configurez un jeton en lecture seule)",
+                "dépôt {} introuvable (dépôt privé : configurez un jeton en lecture seule)",
                 s.update_repo
             );
         }
@@ -377,7 +377,7 @@ impl Updater {
             .assets
             .iter()
             .find(|a| a.name == "manifest.json.sig")
-            .ok_or_else(|| anyhow!("version {} non signÃ©e : refusÃ©e", tag_version))?;
+            .ok_or_else(|| anyhow!("version {} non signée : refusée", tag_version))?;
         let man = fetch_asset(&client, &man_asset.url, &s.github_token, 1024 * 1024).await?;
         let sig = fetch_asset(&client, &sig_asset.url, &s.github_token, 4096).await?;
         let manifest = verify_manifest(
@@ -386,7 +386,7 @@ impl Updater {
             crate::config::update_public_key(),
         )?;
         if semver::Version::parse(&manifest.version)? != tag_version {
-            bail!("le manifeste ne correspond pas Ã  la version publiÃ©e");
+            bail!("le manifeste ne correspond pas à la version publiée");
         }
         // Anti-replay: never accept a manifest older than one already seen.
         if let Ok(Some(seen)) = app.db.get_setting("highest_manifest_version")
@@ -397,7 +397,7 @@ impl Updater {
             && cur < seen
             && !s.allow_downgrade
         {
-            bail!("manifeste plus ancien ({cur}) que le dernier vÃ©rifiÃ© ({seen}) : refusÃ©");
+            bail!("manifeste plus ancien ({cur}) que le dernier vérifié ({seen}) : refusé");
         }
         let _ = app
             .db
@@ -453,18 +453,18 @@ impl Updater {
         let _g = self
             .lock
             .try_lock()
-            .map_err(|_| anyhow!("une opÃ©ration de mise Ã  jour est dÃ©jÃ  en cours"))?;
+            .map_err(|_| anyhow!("une opération de mise à jour est déjà en cours"))?;
         let avail = self
             .status
             .lock()
             .available
             .clone()
-            .ok_or_else(|| anyhow!("aucune mise Ã  jour disponible"))?;
+            .ok_or_else(|| anyhow!("aucune mise à jour disponible"))?;
         if !avail.compatible {
             bail!(
                 avail
                     .incompatibility
-                    .unwrap_or_else(|| "mise Ã  jour incompatible".into())
+                    .unwrap_or_else(|| "mise à jour incompatible".into())
             );
         }
         let pkg = avail
@@ -478,7 +478,7 @@ impl Updater {
         tokio::fs::create_dir_all(&dir).await?;
         let free = fs4::available_space(&dir).unwrap_or(u64::MAX);
         if pkg.size.saturating_mul(2) + 64 * 1024 * 1024 > free {
-            bail!("espace disque insuffisant pour tÃ©lÃ©charger la mise Ã  jour");
+            bail!("espace disque insuffisant pour télécharger la mise à jour");
         }
         let token = app.settings.read().github_token.clone();
         let client = http_client()?;
@@ -541,7 +541,7 @@ impl Updater {
         if n != pkg.size || !sha.eq_ignore_ascii_case(&pkg.sha256) {
             let _ = tokio::fs::remove_file(&part).await;
             let msg =
-                "paquet corrompu : empreinte SHA-256 invalide, mise Ã  jour refusÃ©e".to_string();
+                "paquet corrompu : empreinte SHA-256 invalide, mise à jour refusée".to_string();
             self.status.lock().error = Some(msg.clone());
             bail!(msg);
         }
@@ -618,22 +618,20 @@ impl Updater {
             .lock()
             .staged
             .clone()
-            .ok_or_else(|| anyhow!("aucun paquet tÃ©lÃ©chargÃ© et vÃ©rifiÃ©"))?;
+            .ok_or_else(|| anyhow!("aucun paquet téléchargé et vérifié"))?;
         // Re-verify integrity right before installation.
         let p = staged.path.clone();
         let sha = tokio::task::spawn_blocking(move || crate::transfers::sha256_file(&p)).await??;
         if !sha.eq_ignore_ascii_case(&staged.sha256) {
             self.status.lock().staged = None;
-            bail!(
-                "le paquet tÃ©lÃ©chargÃ© a Ã©tÃ© modifiÃ© : supprimÃ©, tÃ©lÃ©chargez-le Ã  nouveau"
-            );
+            bail!("le paquet téléchargé a été modifié : supprimé, téléchargez-le à nouveau");
         }
         if app.transfers.active_count() > 0 || app.transfers.pending_count() > 0 {
-            bail!("des transferts sont en cours : rÃ©essayez lorsqu'ils seront terminÃ©s");
+            bail!("des transferts sont en cours : réessayez lorsqu'ils seront terminés");
         }
         let free = fs4::available_space(&app.paths.data).unwrap_or(u64::MAX);
         if free < staged.size * 3 + 100 * 1024 * 1024 {
-            bail!("espace disque insuffisant pour installer la mise Ã  jour");
+            bail!("espace disque insuffisant pour installer la mise à jour");
         }
         app.set_maintenance(true);
         let backup =
@@ -641,7 +639,7 @@ impl Updater {
                 Ok(b) => b,
                 Err(e) => {
                     app.set_maintenance(false);
-                    bail!("sauvegarde impossible, mise Ã  jour annulÃ©e : {e}");
+                    bail!("sauvegarde impossible, mise à jour annulée : {e}");
                 }
             };
         let _ = app.db.set_setting(
@@ -649,7 +647,7 @@ impl Updater {
             &json!({"file": staged.file, "version": staged.version, "sha256": staged.sha256, "md5": staged.md5, "size": staged.size, "build": staged.build, "notes": staged.notes}).to_string(),
         );
         let msg = format!(
-            "Paquet {} vÃ©rifiÃ©. Sauvegarde : {}. Installez-le depuis le Centre de paquets DSM (source LocalSendNAS) ; les nouveaux transferts sont suspendus pendant 30 minutes au maximum.",
+            "Paquet {} vérifié. Sauvegarde : {}. Installez-le depuis le Centre de paquets DSM (source LocalSendNAS) ; les nouveaux transferts sont suspendus pendant 30 minutes au maximum.",
             staged.version,
             backup
                 .file_name()
@@ -686,9 +684,7 @@ pub async fn scheduler(app: App) {
                             if let Err(e) = app.updates.download(&app).await {
                                 app.events.problem(
                                     "warn",
-                                    format!(
-                                        "TÃ©lÃ©chargement automatique de la mise Ã  jour : {e}"
-                                    ),
+                                    format!("Téléchargement automatique de la mise à jour : {e}"),
                                 );
                             } else if let Some(s) = app.updates.snapshot().staged {
                                 let _ = app.db.set_setting(

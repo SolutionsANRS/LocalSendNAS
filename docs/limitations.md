@@ -28,13 +28,14 @@ LocalSendNAS a été compilé et testé automatiquement, mais **pas encore exéc
 ## Photos et vidéos
 
 - **Pas de transcodage** : les vidéos sont lues telles quelles par le navigateur. Les formats non pris en charge par le navigateur (HEVC sur certains navigateurs, MKV, AVI…) se téléchargent au lieu de se lire.
-- **HEIC et vidéos** : les miniatures demandent `ffmpeg` sur le NAS, ou des miniatures déjà calculées par Synology Photos (dossiers `@eaDir`, réutilisés automatiquement). Sans l'un ni l'autre, une icône est affichée. LocalSendNAS n'embarque pas de décodeur HEIC pour rester léger. Le fichier HEIC original est toujours conservé tel quel.
+- **HEIC et vidéos** : les miniatures demandent `ffmpeg` sur le NAS, ou des miniatures déjà calculées par Synology Photos (dossiers `@eaDir`, réutilisés automatiquement). Sans l'un ni l'autre, une icône est affichée. Le fichier HEIC original est conservé tel quel, sauf si la conversion en JPG est activée.
+- **Conversion HEIC en JPG** : le JPG garde 8 bits par couleur, sans le HDR ni la carte de profondeur de l'original. Une photo à la fois est convertie ; au-delà de 64 mégapixels, elle est laissée en HEIC. Si le paquet s'arrête pendant une conversion, la photo concernée reste en HEIC.
 - **RAW** : pas de miniature, sauf celle de Synology Photos.
 - La galerie ne montre que les fichiers **reçus par LocalSend** (avec leurs métadonnées). Pour parcourir tout le NAS, utilisez l'explorateur, qui affiche aussi les miniatures.
 
 ## Sécurité réseau
 
-- L'interface web est en **HTTP par défaut** : le mot de passe circule en clair sur le réseau local. Activez HTTPS dans les paramètres (certificat autosigné, avertissement du navigateur au premier accès). Le certificat de DSM n'est pas réutilisé, car le compte `localsendnas` n'a pas accès aux clés privées de DSM.
+- L'interface web est en **HTTP par défaut** : le code d'accès circule en clair sur le réseau local. Activez HTTPS dans les paramètres (certificat autosigné, avertissement du navigateur au premier accès). Le certificat de DSM n'est pas réutilisé, car le compte `localsendnas` n'a pas accès aux clés privées de DSM.
 - Une seule personne administre : il n'y a pas de comptes multiples avec des droits différents.
 
 ## Performances

@@ -412,7 +412,7 @@ async fn props(
                     Ok(c.query_row(
                         "SELECT received_at, sender_alias, sha256 FROM received_files WHERE path=?1 ORDER BY id DESC LIMIT 1",
                         [ps],
-                        |r| Ok(json!({"received_at": r.get::<_, String>(0)?, "sender": r.get::<_, Option<String>>(1)?, "sha256": r.get::<_, Option<String>>(2)?})),
+                        |r| Ok(json!({"received_at": r.get::<_, String>(0)?, "sender": r.get::<_, Option<String>>(1)?, "sha256": r.get::<_, Option<String>>(2)?.filter(|h| !h.starts_with(crate::heic::HASH_PREFIX))})),
                     )
                     .optional()?)
                 })

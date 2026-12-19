@@ -27,7 +27,7 @@ pub fn routes() -> Router<App> {
         .route("/auth/state", get(auth_state))
         .route("/auth/login", post(login))
         .route("/auth/logout", post(logout))
-        .route("/auth/password", post(change_password))
+        .route("/auth/code", post(change_code))
         .route("/setup/info", get(setup_info))
         .route("/setup", post(setup))
         .route("/events", get(events))
@@ -95,7 +95,7 @@ async fn auth_state(State(app): State<App>, headers: HeaderMap) -> Json<Value> {
     Json(json!({
         "setup_required": setup_required,
         "authenticated": admin.is_some(),
-        "username": admin.as_ref().map(|a| a.username.clone()),
+        "code_set": auth::code_is_set(&app.db),
         "csrf": admin.as_ref().map(|a| a.csrf.clone()),
         "language": s.language,
         "theme": s.theme,
@@ -106,8 +106,79 @@ async fn auth_state(State(app): State<App>, headers: HeaderMap) -> Json<Value> {
 
 #[derive(Deserialize)]
 struct LoginBody {
-    username: String,
-    password: String,
+    code: Option<String>,
+    /// First sign-in after an update from a version with a password: the old
+    /// password, replaced by `new_code`.
+    password: Option<String>,
+    new_code: Option<String>,
+}
+
+/// The single administrator: (id, hash).
+fn admin_row(app: &App) -> ApiResult<Option<(i64, String)>> {
+    app.db
+        .with(|c| {
+            use rusqlite::OptionalExtension;
+            Ok(c.query_row(
+                "SELECT id, password_hash FROM users ORDER BY id LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?)
+        })
+        .map_err(ApiError::internal)
+}
+
+/// Throttled verification of the code (or old password) of the administrator.
+async fn verify_admin(app: &App, ip: std::net::IpAddr, secret: String) -> ApiResult<i64> {
+    let Some((id, hash)) = admin_row(app)? else {
+        return Err(ApiError::new(
+            409,
+            "setup_required",
+            "Configuration requise.",
+        ));
+    };
+    app.auth.begin(ip).map_err(|wait| {
+        ApiError::new(
+            429,
+            "locked",
+            format!(
+                "Trop de tentatives. Réessayez dans {} s.",
+                wait.as_secs() + 1
+            ),
+        )
+    })?;
+    let ok = tokio::task::spawn_blocking(move || auth::verify_password(&secret, &hash))
+        .await
+        .map_err(ApiError::internal)?;
+    if !ok {
+        app.events.problem(
+            "warn",
+            format!("Échec de connexion à l'interface depuis {ip}"),
+        );
+        return Err(ApiError::new(401, "bad_credentials", "Code incorrect."));
+    }
+    app.auth.success(ip);
+    Ok(id)
+}
+
+/// Store a new code and close every session.
+fn store_code(app: &App, uid: i64, code: &str) -> ApiResult<()> {
+    let h = auth::hash_password(code)?;
+    app.db.with(move |c| {
+        let tx = c.transaction()?;
+        tx.execute(
+            "UPDATE users SET password_hash=?2 WHERE id=?1",
+            params![uid, h],
+        )?;
+        tx.execute("DELETE FROM web_sessions", [])?;
+        tx.execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES('admin_code','1')",
+            [],
+        )?;
+        tx.commit()?;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 async fn login(
@@ -117,52 +188,17 @@ async fn login(
     Json(b): Json<LoginBody>,
 ) -> ApiResult<Response> {
     let ip = conn.remote.ip().to_canonical();
-    if let Some(wait) = app.auth.locked(ip) {
-        return Err(ApiError::new(
-            429,
-            "locked",
-            format!(
-                "Trop de tentatives. Réessayez dans {} s.",
-                wait.as_secs() + 1
-            ),
-        ));
-    }
-    let row: Option<(i64, String)> = app
-        .db
-        .with(|c| {
-            use rusqlite::OptionalExtension;
-            Ok(c.query_row(
-                "SELECT id, password_hash FROM users WHERE username=?1",
-                [b.username.trim()],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?)
-        })
-        .map_err(ApiError::internal)?;
-    // Always run a hash verification to avoid user enumeration by timing.
-    let pw = b.password.clone();
-    let ok = tokio::task::spawn_blocking(move || match &row {
-        Some((id, h)) => auth::verify_password(&pw, h).then_some(*id),
-        None => {
-            let _ = auth::verify_password(&pw, "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$2nV4p6cNfJOW1e8VJYGgqC9K1nX1Rr0y4l0PcbdYAbY");
-            None
-        }
-    })
-    .await
-    .map_err(ApiError::internal)?;
-    let Some(uid) = ok else {
-        app.auth.failure(ip);
-        app.events.problem(
-            "warn",
-            format!("Échec de connexion à l'interface depuis {ip}"),
-        );
-        return Err(ApiError::new(
-            401,
-            "bad_credentials",
-            "Identifiant ou mot de passe incorrect.",
-        ));
+    let uid = if auth::code_is_set(&app.db) {
+        let code = b.code.unwrap_or_default();
+        auth::validate_code(&code)?;
+        verify_admin(&app, ip, code).await?
+    } else {
+        let code = b.new_code.unwrap_or_default();
+        auth::validate_code(&code)?;
+        let uid = verify_admin(&app, ip, b.password.unwrap_or_default()).await?;
+        store_code(&app, uid, &code)?;
+        uid
     };
-    app.auth.success(ip);
     let ua = headers
         .get(header::USER_AGENT)
         .and_then(|v| v.to_str().ok())
@@ -172,7 +208,7 @@ async fn login(
     let cookie = auth::set_cookie(&token, conn.tls, max_age);
     Ok((
         [(header::SET_COOKIE, cookie)],
-        Json(json!({"ok": true, "csrf": csrf, "username": b.username.trim()})),
+        Json(json!({"ok": true, "csrf": csrf})),
     )
         .into_response())
 }
@@ -200,42 +236,28 @@ async fn logout(
 }
 
 #[derive(Deserialize)]
-struct PasswordBody {
+struct CodeBody {
     current: String,
     new: String,
 }
 
-async fn change_password(
+async fn change_code(
     State(app): State<App>,
-    admin: Admin,
-    Json(b): Json<PasswordBody>,
+    _admin: Admin,
+    Extension(conn): Extension<ConnInfo>,
+    Json(b): Json<CodeBody>,
 ) -> ApiResult<Json<Value>> {
-    auth::validate_password(&b.new)?;
-    let uid = admin.user_id;
-    let hash: String = app.db.with(move |c| {
-        Ok(
-            c.query_row("SELECT password_hash FROM users WHERE id=?1", [uid], |r| {
-                r.get(0)
-            })?,
-        )
+    auth::validate_code(&b.new)?;
+    let ip = conn.remote.ip().to_canonical();
+    let uid = verify_admin(&app, ip, b.current).await.map_err(|e| {
+        // 401 would close the session in the interface
+        if e.status == 401 {
+            ApiError::new(403, "bad_credentials", "Code actuel incorrect.")
+        } else {
+            e
+        }
     })?;
-    if !auth::verify_password(&b.current, &hash) {
-        return Err(ApiError::new(
-            403,
-            "bad_credentials",
-            "Mot de passe actuel incorrect.",
-        ));
-    }
-    let h = auth::hash_password(&b.new)?;
-    app.db.with(move |c| {
-        c.execute(
-            "UPDATE users SET password_hash=?2 WHERE id=?1",
-            params![uid, h],
-        )?;
-        // invalidate other sessions
-        c.execute("DELETE FROM web_sessions WHERE user_id=?1", [uid])?;
-        Ok(())
-    })?;
+    store_code(&app, uid, &b.new)?;
     Ok(Json(json!({"ok": true, "relogin": true})))
 }
 
@@ -255,8 +277,7 @@ async fn setup_info(State(app): State<App>) -> ApiResult<Json<Value>> {
 
 #[derive(Deserialize)]
 struct SetupBody {
-    username: String,
-    password: String,
+    code: String,
     device_name: String,
     receive_folder: String,
     destination_alias: Option<String>,
@@ -277,16 +298,7 @@ async fn setup(
     if user_count(&app) > 0 {
         return Err(ApiError::new(409, "already_setup", "Déjà configuré."));
     }
-    let username = b.username.trim().to_string();
-    if username.is_empty()
-        || username.len() > 64
-        || username
-            .chars()
-            .any(|c| c.is_control() || c.is_whitespace())
-    {
-        return Err(ApiError::bad("username", "Identifiant invalide."));
-    }
-    auth::validate_password(&b.password)?;
+    auth::validate_code(&b.code)?;
     let mut s = app.settings.read().clone();
     s.device_name = b.device_name.clone();
     if let Some(p) = b.web_port {
@@ -320,14 +332,20 @@ async fn setup(
     cfg.validate()
         .map_err(|_| ApiError::bad("pin", "Code PIN invalide (lettres et chiffres uniquement)."))?;
 
-    let hash = auth::hash_password(&b.password)?;
-    let uname = username.clone();
+    let hash = auth::hash_password(&b.code)?;
     let uid: i64 = app.db.with(move |c| {
-        c.execute(
-            "INSERT INTO users(username,password_hash,created_at) VALUES(?1,?2,?3)",
-            params![uname, hash, crate::db::now_iso()],
+        let tx = c.transaction()?;
+        tx.execute(
+            "INSERT INTO users(username,password_hash,created_at) VALUES('admin',?1,?2)",
+            params![hash, crate::db::now_iso()],
         )?;
-        Ok(c.last_insert_rowid())
+        let id = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES('admin_code','1')",
+            [],
+        )?;
+        tx.commit()?;
+        Ok(id)
     })?;
     let alias = b
         .destination_alias
@@ -359,7 +377,7 @@ async fn setup(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let (token, csrf) = auth::create_session(&app, uid, &client_ip(&conn), ua)?;
-    tracing::info!("initial setup completed by {username}");
+    tracing::info!("initial setup completed");
     let cookie = auth::set_cookie(
         &token,
         conn.tls,

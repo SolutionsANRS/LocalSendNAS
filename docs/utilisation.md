@@ -84,14 +84,16 @@ La section **Appareils détectés sur le réseau** liste les appareils LocalSend
 |---|---|
 | Général | Nom du NAS, langue, thème |
 | Réseau | Port web, HTTPS pour l'interface, groupe multicast, port de découverte, protocole de transfert (HTTPS par défaut), intervalle d'annonce |
-| Réception | Transferts simultanés, taille maximale par fichier, stratégie de doublons, délai de validation |
+| Réception | Transferts simultanés, taille maximale par fichier, stratégie de doublons, délai de validation, conversion des photos HEIC en JPG |
 | Stockage | Racines accessibles à l'interface, cache de miniatures, nombre de tâches de miniatures |
 | Conservation | Durée de l'historique et des journaux |
 | Mises à jour | Dépôt GitHub, jeton (dépôt privé), canal, mode, fréquence, rétrogradation |
-| Sécurité | Durée de session, changement du mot de passe |
+| Sécurité | Durée de session, changement du code d'accès |
 | Sauvegarde | Export et import de la configuration (identités incluses ou non), sauvegardes de la base |
 
 Changer le port web redémarre l'interface sur le nouveau port, et le navigateur y est redirigé. Le raccourci du menu DSM continue de pointer sur le port 53380 : utilisez directement `http://<ip>:<port>`.
+
+**Conversion HEIC en JPG** (désactivée par défaut) : chaque photo HEIC ou HEIF reçue est convertie juste après sa réception, en JPG de qualité 92. La date du fichier et les informations EXIF (date, appareil, lieu) sont conservées, l'orientation est appliquée et les couleurs sont converties en sRGB. Le JPG remplace le fichier HEIC, sauf si vous cochez **Garder aussi le fichier HEIC original**. Si une photo ne peut pas être convertie, l'original est gardé et un avertissement apparaît dans le tableau de bord. Les photos déjà présentes sur le NAS ne sont pas modifiées.
 
 **Stratégies de doublons** (fichier de même nom déjà présent) :
 

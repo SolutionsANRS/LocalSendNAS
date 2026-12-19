@@ -48,7 +48,9 @@ règles de ports qu'il déclare à DSM ont `port_forward="no"`.
 - Protection CSRF : en-tête `X-CSRF-Token` obligatoire pour toute requête qui
   modifie quelque chose, et contrôle de l'origine.
 - Force brute : 5 échecs, puis blocage d'une minute, doublé à chaque nouvel échec
-  jusqu'à une heure ; seuil global de 50 échecs en 5 minutes.
+  jusqu'à une heure ; seuil global de 20 échecs par heure, toutes adresses confondues.
+- L'interface est protégée par un code à 6 chiffres, plus simple mais moins robuste
+  qu'un long mot de passe : n'exposez jamais le port 53380 sur Internet.
 - En-têtes : CSP stricte, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`.
 - Requêtes SQL toujours paramétrées. React échappe tout contenu affiché.
 - L'explorateur est limité aux volumes de données (`/volumeN`, `/volumeUSBN`) ou
@@ -56,7 +58,7 @@ règles de ports qu'il déclare à DSM ont `port_forward="no"`.
   `/var`, `/root`…) et les dossiers internes de DSM (`@eaDir`, `#snapshot`,
   `@appstore`…) sont inaccessibles.
 - HTTPS (certificat autosigné) peut être activé dans les paramètres. En HTTP, le
-  mot de passe circule en clair sur le réseau local : activez HTTPS si votre
+  code d'accès circule en clair sur le réseau local : activez HTTPS si votre
   réseau n'est pas de confiance.
 
 ### Mises à jour
@@ -79,5 +81,5 @@ choisissant le mode « manuel ».
 ### Ce que l'export des diagnostics contient
 Informations système, paramètres (jeton masqué), destinations (sans clé privée ni
 PIN), historique des transferts et journaux. Les motifs `password`, `token`, `pin`
-et `Authorization` y sont masqués. Il ne contient ni mot de passe, ni clé privée,
+et `Authorization` y sont masqués. Il ne contient ni code d'accès, ni clé privée,
 ni jeton.

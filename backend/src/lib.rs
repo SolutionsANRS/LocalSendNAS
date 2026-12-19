@@ -1,4 +1,4 @@
-//! LocalSendNAS â€” permanent LocalSend receiver for Synology NAS.
+//! LocalSendNAS — permanent LocalSend receiver for Synology NAS.
 
 pub mod backup;
 pub mod config;
@@ -9,6 +9,7 @@ pub mod diagnostics;
 pub mod discovery;
 pub mod events;
 pub mod fsx;
+pub mod heic;
 pub mod jobs;
 pub mod logging;
 pub mod media;
@@ -58,7 +59,7 @@ pub async fn run(opts: RunOptions) -> Result<()> {
     let paths = config::Paths::new(&opts.data_dir);
     paths
         .ensure()
-        .with_context(|| format!("dossier de donnÃ©es {}", paths.data.display()))?;
+        .with_context(|| format!("dossier de données {}", paths.data.display()))?;
     logging::init(Some(&paths.logs), opts.verbose);
     tracing::info!(
         "LocalSendNAS {} ({}) starting, data in {}",
@@ -67,7 +68,7 @@ pub async fn run(opts: RunOptions) -> Result<()> {
         paths.data.display()
     );
 
-    let db = db::Db::open(&paths.db).context("ouverture de la base de donnÃ©es")?;
+    let db = db::Db::open(&paths.db).context("ouverture de la base de données")?;
     let mut settings = state::load_settings(&db);
     if let Some(p) = opts.web_port {
         settings.web_port = p;
@@ -81,6 +82,13 @@ pub async fn run(opts: RunOptions) -> Result<()> {
     }
     let app = AppState::new(paths, db, settings, system, opts.demo_root.is_some());
 
+    // Coming from a version with a password: sessions are closed so that the
+    // sign-in page asks to choose the 6-digit code.
+    if !web::auth::code_is_set(&app.db) {
+        let _ = app
+            .db
+            .with(|c| Ok(c.execute("DELETE FROM web_sessions", [])?));
+    }
     transfers::recover_after_restart(&app);
     app.updates.restore_staged(&app);
     app.runtime.sync(&app).await;

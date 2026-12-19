@@ -130,6 +130,10 @@ pub struct Settings {
     /// Global maximum file size in bytes (0 = unlimited).
     pub max_file_size: u64,
     pub duplicate_strategy: DuplicateStrategy,
+    /// Convert received HEIC/HEIF photos to JPEG.
+    pub convert_heic: bool,
+    /// Keep the HEIC file next to the converted JPEG.
+    pub heic_keep_original: bool,
     /// Folders the web interface and destinations are allowed to use.
     pub allowed_roots: Vec<String>,
     pub thumb_cache_mb: u64,
@@ -163,6 +167,8 @@ impl Default for Settings {
             max_concurrent_transfers: 3,
             max_file_size: 0,
             duplicate_strategy: DuplicateStrategy::Rename,
+            convert_heic: false,
+            heic_keep_original: false,
             allowed_roots: Vec::new(),
             thumb_cache_mb: 256,
             thumb_workers: 1,

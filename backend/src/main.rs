@@ -9,7 +9,8 @@ Utilisation :
   localsendnas backup [--data DIR]     Créer une sauvegarde de la base
   localsendnas backups [--data DIR]    Lister les sauvegardes
   localsendnas restore NOM [--data DIR]  Restaurer une sauvegarde (service arrêté)
-  localsendnas reset-admin [--data DIR]  Supprimer le compte administrateur (l'assistant réapparaît)
+  localsendnas reset-admin [--data DIR]  Supprimer le code d'accès (l'assistant réapparaît)
+  localsendnas convert-heic PHOTO.heic PHOTO.jpg  Convertir une photo HEIC en JPG
   localsendnas version
 
 Le dossier de données par défaut est $SYNOPKG_PKGVAR, sinon $LSN_DATA_DIR, sinon ./data.";
@@ -147,7 +148,7 @@ fn main() {
                 match r {
                     Ok(()) => {
                         println!(
-                            "Compte administrateur supprimé. Ouvrez l'interface web pour en créer un nouveau."
+                            "Code d'accès supprimé. Ouvrez l'interface web pour en choisir un nouveau."
                         );
                         0
                     }
@@ -160,6 +161,13 @@ fn main() {
             Err(e) => {
                 eprintln!("Erreur : {e:#}");
                 1
+            }
+        },
+        "convert-heic" => match (positional.get(1), positional.get(2)) {
+            (Some(src), Some(dst)) => localsendnas::heic::run_child(src.as_ref(), dst.as_ref()),
+            _ => {
+                eprintln!("Indiquez la photo HEIC et le fichier JPG à créer.");
+                2
             }
         },
         other => {

@@ -194,7 +194,7 @@ Pour un développeur, l'équivalent en ligne de commande est `git tag v1.0.1 && 
 ## Aller plus loin
 
 - [Guide d'utilisation complet](docs/utilisation.md)
-- [Installation détaillée, pare-feu, mot de passe oublié](docs/installation.md)
+- [Installation détaillée, pare-feu, code d'accès oublié](docs/installation.md)
 - [Fonctionnement des mises à jour](docs/mises-a-jour.md)
 - [Dépannage](docs/depannage.md)
 - [Tests à faire sur le NAS](docs/tests.md#tests-nécessitant-du-matériel-réel) : merci de noter ce qui fonctionne ou non sur votre DS216 ; c'est la première installation réelle.

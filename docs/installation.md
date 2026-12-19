@@ -35,7 +35,7 @@ DSM 7.0, 7.1 et 7.2 : prenez `-dsm7`. DSM 6.2 : prenez `-dsm6`.
 
 À la première ouverture, l'assistant demande :
 
-1. **Compte administrateur** de LocalSendNAS (distinct des comptes DSM). Le mot de passe doit faire au moins 8 caractères.
+1. **Code d'accès** à 6 chiffres, demandé pour ouvrir l'interface d'administration (sans rapport avec les comptes DSM).
 2. **Nom du NAS** : préfixe affiché dans LocalSend, par exemple « NAS » donne « NAS - LocalSend ».
 3. **Dossier de réception principal** : par défaut, le dossier partagé LocalSend créé par DSM 7. Vous pouvez en choisir un autre, sur n'importe quel volume.
 4. **Port de l'interface web** (53380 par défaut).
@@ -77,10 +77,10 @@ Voir [mises-a-jour.md](mises-a-jour.md). On peut aussi installer manuellement un
 **Centre de paquets → LocalSendNAS → Désinstaller.**
 
 - Les **photos, vidéos et documents reçus ne sont jamais supprimés** : ils restent dans vos dossiers partagés.
-- Par défaut, la **configuration est conservée** dans le dossier caché `.localsendnas/saved-config` du dossier partagé LocalSend. Elle comprend les destinations, les identités LocalSend, les appareils autorisés et le compte administrateur. Elle est restaurée automatiquement si vous réinstallez le paquet.
+- Par défaut, la **configuration est conservée** dans le dossier caché `.localsendnas/saved-config` du dossier partagé LocalSend. Elle comprend les destinations, les identités LocalSend, les appareils autorisés et le code d'accès. Elle est restaurée automatiquement si vous réinstallez le paquet.
 - Pour tout effacer, cochez **« Supprimer aussi les paramètres et la base de données »** dans l'assistant de désinstallation. Ce choix est irréversible.
 
-## Mot de passe administrateur oublié
+## Code d'accès oublié
 
 En SSH sur le NAS, avec un compte administrateur DSM :
 
@@ -90,4 +90,4 @@ sudo -u localsendnas /var/packages/localsendnas/target/bin/localsendnas reset-ad
 sudo synopkg start localsendnas
 ```
 
-L'assistant de création du compte réapparaît à la prochaine ouverture. Les destinations et l'historique sont conservés. Sous DSM 6.2, le dossier de données est `/var/packages/localsendnas/target/var`.
+L'assistant réapparaît pour choisir un nouveau code à la prochaine ouverture. Les destinations et l'historique sont conservés. Sous DSM 6.2, le dossier de données est `/var/packages/localsendnas/target/var`.

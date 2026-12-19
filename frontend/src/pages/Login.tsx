@@ -2,43 +2,59 @@ import { FormEvent, useState } from 'react'
 import { post, setCsrf } from '../api'
 import { setLang, t, useLang } from '../i18n'
 import { Spinner } from '../components/ui'
+import { CodeInput, isCode } from '../components/CodeInput'
 
-export default function Login({ onDone, version }: { onDone: () => void; version: string }) {
+export default function Login({ onDone, version, codeSet }: { onDone: () => void; version: string; codeSet: boolean }) {
   const l = useLang()
-  const [username, setUsername] = useState('')
+  const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
+  const [code2, setCode2] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
+  const send = async (body: object) => {
     setBusy(true)
     setError(null)
     try {
-      const r = await post<{ csrf: string }>('/auth/login', { username, password })
+      const r = await post<{ csrf: string }>('/auth/login', body)
       setCsrf(r.csrf)
       onDone()
     } catch (err: any) {
       setError(err.message)
+      if (codeSet) setCode('')
     } finally {
       setBusy(false)
     }
   }
+  // After an update from a version with a password: choose the code once.
+  const ready = isCode(code) && (codeSet || (password !== '' && code === code2))
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (ready && !busy) send(codeSet ? { code } : { password, new_code: code })
+  }
+  const typed = (v: string) => {
+    setCode(v)
+    if (codeSet && isCode(v) && !busy) send({ code: v })
+  }
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={submit}>
-        <img src="/logo.svg" alt="" width={64} height={64} />
+        <img src="/logo.svg" alt="" width={84} height={84} />
         <h1>LocalSendNAS</h1>
-        <p className="muted">{t('login.subtitle')}</p>
-        <label className="field">
-          <span>{t('login.username')}</span>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
-        </label>
-        <label className="field">
-          <span>{t('login.password')}</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-        </label>
+        <p className="muted">{t(codeSet ? 'login.subtitle' : 'login.migrate')}</p>
+        {codeSet ? (
+          <CodeInput key="code" label={t('login.code')} value={code} onChange={typed} autoFocus />
+        ) : (
+          <>
+            <label className="field">
+              <span>{t('login.oldPassword')}</span>
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus />
+            </label>
+            <CodeInput label={t('login.newCode')} value={code} onChange={setCode} isNew />
+            <CodeInput label={t('login.code2')} value={code2} onChange={setCode2} isNew error={isCode(code2) && code !== code2 ? t('login.codeMismatch') : null} />
+          </>
+        )}
         {error && <div className="alert alert-err">{error}</div>}
-        <button className="primary block" disabled={busy}>
+        <button className="primary block" disabled={busy || !ready}>
           {busy && <Spinner />} {t('login.submit')}
         </button>
         <div className="auth-foot">

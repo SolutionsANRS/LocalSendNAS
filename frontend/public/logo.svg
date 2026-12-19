@@ -1,19 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="LocalSendNAS">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#14b8a6"/>
-      <stop offset="1" stop-color="#0e5fa8"/>
-    </linearGradient>
-  </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <!-- NAS enclosure -->
-  <rect x="62" y="104" width="132" height="104" rx="18" fill="#ffffff"/>
-  <rect x="80" y="126" width="96" height="14" rx="7" fill="#0e5fa8" opacity="0.85"/>
-  <rect x="80" y="152" width="96" height="14" rx="7" fill="#0e5fa8" opacity="0.55"/>
-  <circle cx="90" cy="186" r="6" fill="#14b8a6"/>
-  <circle cx="110" cy="186" r="6" fill="#14b8a6" opacity="0.6"/>
-  <!-- LocalSend waves -->
-  <circle cx="128" cy="92" r="9" fill="#ffffff"/>
-  <path d="M108.7 77 A30 30 0 0 1 147.3 77" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
-  <path d="M93.3 58.6 A54 54 0 0 1 162.7 58.6" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" opacity="0.8"/>
+  <!-- Based on the LocalSend logo (Apache-2.0, https://github.com/localsend/localsend), with "NAS" in the centre. -->
+  <path d="M222.2 109.7 A96 96 0 0 1 222.2 146.3 M207.6 181.7 A96 96 0 0 1 181.7 207.6 M146.3 222.2 A96 96 0 0 1 109.7 222.2 M74.3 207.6 A96 96 0 0 1 48.4 181.7 M33.8 146.3 A96 96 0 0 1 33.8 109.7 M48.4 74.3 A96 96 0 0 1 74.3 48.4 M109.7 33.8 A96 96 0 0 1 146.3 33.8 M181.7 48.4 A96 96 0 0 1 207.6 74.3" fill="none" stroke="#008080" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="128" cy="128" r="68" fill="#008080"/>
+  <g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M78 147 V109 L103 147 V109"/>
+    <path d="M114 147 L128 109 L142 147 M119 135 H137"/>
+    <path d="M177 115 C174 111 170 109 165 109 C158 109 153 113 153 118.5 C153 131 178 124.5 178 137 C178 143 172.5 147 165 147 C159 147 154.5 145 152 141"/>
+  </g>
 </svg>

@@ -1,8 +1,8 @@
-﻿[package]
+[package]
 name = "localsendnas"
-version = "1.0.2"
+version = "1.1.0"
 edition = "2024"
-description = "Serveur de rÃ©ception LocalSend permanent pour NAS Synology"
+description = "Serveur de réception LocalSend permanent pour NAS Synology"
 license = "MIT"
 publish = false
 default-run = "localsendnas"
@@ -25,6 +25,7 @@ chrono = { version = "0.4", default-features = false, features = ["serde", "cloc
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 fs4 = { version = "0.13", features = ["sync"] }
 futures-util = "0.3"
+heifer = { version = "1.7", default-features = false, features = ["heic"] }
 hex = "0.4"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }

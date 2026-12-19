@@ -657,6 +657,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "heifer"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a8b4cc0c388be20e47cb7e518ba9c11ab556636581c997c95f623d212117a4b"
+dependencies = [
+ "heifer-hevc-dec",
+ "heifer-isobmff",
+]
+
+[[package]]
+name = "heifer-hevc-dec"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd881d6280115b184c62b129b84ae1afaf20921212fdf678269b0f592298e256"
+
+[[package]]
+name = "heifer-isobmff"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "901c7e846cadf62a63d954cb74e030a027f2b047d1fd1dc4f5ece8a700d5d2ca"
+
+[[package]]
 name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1028,7 +1050,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "localsendnas"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1039,6 +1061,7 @@ dependencies = [
  "ed25519-dalek",
  "fs4",
  "futures-util",
+ "heifer",
  "hex",
  "http-body-util",
  "hyper",

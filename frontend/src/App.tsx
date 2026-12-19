@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Activity,
   ArrowLeftRight,
   FolderOpen,
   HardDriveDownload,
@@ -32,7 +31,7 @@ import Settings from './pages/Settings'
 import Updates from './pages/Updates'
 import Diagnostics from './pages/Diagnostics'
 
-type AuthState = { setup_required: boolean; authenticated: boolean; username?: string; csrf?: string; language: Lang; theme: string; version: string; demo: boolean }
+type AuthState = { setup_required: boolean; authenticated: boolean; code_set: boolean; csrf?: string; language: Lang; theme: string; version: string; demo: boolean }
 
 const NAV = [
   { id: 'dashboard', icon: LayoutDashboard },
@@ -102,7 +101,7 @@ export default function App() {
 
   if (!auth) return <Loading />
   if (auth.setup_required) return <Setup onDone={refresh} />
-  if (!auth.authenticated) return <Login onDone={refresh} version={auth.version} />
+  if (!auth.authenticated) return <Login onDone={refresh} version={auth.version} codeSet={auth.code_set} />
 
   const logout = async () => {
     try {
@@ -180,9 +179,6 @@ export default function App() {
           </button>
           <h1>{t('nav.' + (NAV.some((x) => x.id === route.page) ? route.page : 'dashboard'))}</h1>
           <div className="topbar-right">
-            <span className="muted user">
-              <Activity size={14} /> {auth.username}
-            </span>
           </div>
         </header>
         {auth.demo && <div className="banner banner-info">{t('demo.banner')}</div>}

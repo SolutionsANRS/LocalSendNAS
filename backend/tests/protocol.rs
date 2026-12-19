@@ -796,3 +796,129 @@ async fn legacy_v1_flow() {
     assert_eq!(r.status(), 200);
     assert!(e.root.join("v1/old.txt").exists());
 }
+
+// ------------------------------------------------------------------ HEIC
+
+const HEIC: &[u8] = include_bytes!("fixtures/sample.heic");
+
+async fn heic_env(keep: bool) -> Env {
+    let _ = localsendnas::heic::HELPER.set(env!("CARGO_BIN_EXE_localsendnas").into());
+    let e = env().await;
+    {
+        let mut s = e.app.settings.write();
+        s.convert_heic = true;
+        s.heic_keep_original = keep;
+    }
+    e
+}
+
+async fn wait_for(p: &Path) {
+    for _ in 0..200 {
+        if p.is_file() {
+            // let the database update that follows the rename finish
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("{} was not created", p.display());
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|f| f.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    v.sort();
+    v
+}
+
+#[tokio::test]
+async fn heic_is_replaced_by_a_jpeg() {
+    let e = heic_env(false).await;
+    let cfg = DestinationConfig {
+        duplicate_strategy: Some(localsendnas::config::DuplicateStrategy::SkipIdentical),
+        ..Default::default()
+    };
+    let d = add_dest(&e, "Photos", "photos", cfg).await;
+    let c = client(true);
+    send(&c, &d, &[("1", "IMG_1.HEIC", HEIC.to_vec())]).await;
+    let dir = e.root.join("photos");
+    let jpg = dir.join("IMG_1.jpg");
+    wait_for(&jpg).await;
+    assert_eq!(names(&dir), ["IMG_1.jpg"]);
+    assert_eq!(image::image_dimensions(&jpg).unwrap(), (160, 96));
+    // date taken, upright orientation and file date are kept
+    let taken = localsendnas::media::taken_date(&jpg).unwrap();
+    assert_eq!(taken.to_string(), "2024-05-06 07:08:09");
+    assert_eq!(localsendnas::media::orientation(&jpg), 1);
+    let m: chrono::DateTime<chrono::Utc> =
+        std::fs::metadata(&jpg).unwrap().modified().unwrap().into();
+    assert_eq!(m.to_rfc3339(), "2024-05-06T07:08:09+00:00");
+    let (path, mime): (String, String) = e
+        .app
+        .db
+        .with(|c| {
+            Ok(
+                c.query_row("SELECT path, mime FROM received_files", [], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })?,
+            )
+        })
+        .unwrap();
+    assert_eq!(
+        (Path::new(&path), mime.as_str()),
+        (jpg.as_path(), "image/jpeg")
+    );
+
+    // The same photo sent again is recognised although the HEIC is gone.
+    let mut f = file_entry("2", "IMG_1.HEIC", HEIC);
+    f["sha256"] = Value::Null;
+    let r = c.prepare(&d, json!({"2": f}), None).await;
+    assert_eq!(r.status(), 200);
+    let v: Value = r.json().await.unwrap();
+    let (sid, tok) = (
+        v["sessionId"].as_str().unwrap(),
+        v["files"]["2"].as_str().unwrap(),
+    );
+    let r = c.upload(&d, sid, "2", tok, HEIC.to_vec()).await;
+    assert_eq!(r.status(), 200);
+    let r = c
+        .prepare(&d, json!({"3": file_entry("3", "IMG_1.HEIC", HEIC)}), None)
+        .await;
+    assert_eq!(r.status(), 204);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(names(&dir), ["IMG_1.jpg"]);
+}
+
+#[tokio::test]
+async fn heic_original_is_kept_on_request_or_when_damaged() {
+    let e = heic_env(true).await;
+    let d = add_dest(&e, "Photos", "photos", DestinationConfig::default()).await;
+    let c = client(true);
+    let dir = e.root.join("photos");
+    let broken = HEIC[..HEIC.len() / 2].to_vec();
+    send(
+        &c,
+        &d,
+        &[("0", "broken.heic", broken), ("1", "a.heic", HEIC.to_vec())],
+    )
+    .await;
+    wait_for(&dir.join("a.jpg")).await;
+    assert_eq!(std::fs::read(dir.join("a.heic")).unwrap(), HEIC);
+    e.app.settings.write().heic_keep_original = false;
+    // conversions run one after the other: once b.jpg exists, broken.heic
+    // has been tried and must still be there
+    send(&c, &d, &[("2", "b.heic", HEIC.to_vec())]).await;
+    wait_for(&dir.join("b.jpg")).await;
+    assert_eq!(names(&dir), ["a.heic", "a.jpg", "b.jpg", "broken.heic"]);
+}
+
+#[tokio::test]
+async fn heic_is_untouched_by_default() {
+    let e = env().await;
+    let d = add_dest(&e, "Photos", "photos", DestinationConfig::default()).await;
+    send(&client(true), &d, &[("1", "a.heic", HEIC.to_vec())]).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(names(&e.root.join("photos")), ["a.heic"]);
+}

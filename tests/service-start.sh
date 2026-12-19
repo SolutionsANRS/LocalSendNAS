@@ -20,6 +20,9 @@ fail() {
     exit 1
 }
 sh "$CTL" prestart || fail "prestart"
+# HEIC decoder on this CPU
+"$W/target/bin/localsendnas" convert-heic "$ROOT/backend/tests/fixtures/sample.heic" "$W/sample.jpg" || fail "HEIC conversion"
+[ "$(od -An -tx1 -N2 "$W/sample.jpg" | tr -d ' ')" = "ffd8" ] || fail "the converted file is not a JPEG"
 sh "$CTL" start || fail "start"
 ok=0
 for _ in $(seq 1 30); do

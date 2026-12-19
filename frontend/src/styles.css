@@ -461,3 +461,6 @@ td.row-actions { margin: 0; justify-content: flex-end; }
 @media (forced-colors: active) {
   .chart .bar, .barlist-fill, .progress-bar { fill: CanvasText; background: CanvasText; }
 }
+
+.code-input { font-size: 1.5rem; letter-spacing: 0.5em; text-align: center; padding: 10px 0 10px 0.5em; font-variant-numeric: tabular-nums; }
+.auth-card > img { display: block; margin: 0 auto 6px; }

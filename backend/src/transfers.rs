@@ -424,8 +424,8 @@ pub async fn prepare(
                 .db
                 .with(move |c| {
                     Ok(c.query_row(
-                        "SELECT COUNT(*) FROM received_files WHERE destination_id=?1 AND sha256=?2",
-                        params![id, h],
+                        "SELECT COUNT(*) FROM received_files WHERE destination_id=?1 AND sha256 IN (?2, ?3||?2)",
+                        params![id, h, crate::heic::HASH_PREFIX],
                         |r| r.get::<_, i64>(0),
                     )? > 0)
                 })
@@ -762,6 +762,16 @@ where
         });
     }
     maybe_finish(app, &session);
+    if let Ok(Placed::Stored(p)) = &result
+        && crate::heic::is_heic(&p.to_string_lossy())
+        && app.settings.read().convert_heic
+    {
+        tokio::spawn(crate::heic::convert_received(
+            app.clone(),
+            PathBuf::from(&dest.path),
+            p.clone(),
+        ));
+    }
     result.map(|_| ())
 }
 
@@ -860,6 +870,27 @@ where
         && expected != actual
     {
         return Err(ProtoError::new(422, "Checksum mismatch"));
+    }
+
+    // Same HEIC photo already received and converted to JPEG: nothing to store.
+    if session.duplicates == DuplicateStrategy::SkipIdentical
+        && crate::heic::is_heic(&entry.name)
+        && let Some(d) = &digest
+    {
+        let (id, h) = (dest.id.clone(), format!("{}{d}", crate::heic::HASH_PREFIX));
+        let known: Vec<String> = app
+            .db
+            .with(move |c| {
+                let mut st = c.prepare(
+                    "SELECT path FROM received_files WHERE destination_id=?1 AND sha256=?2",
+                )?;
+                let rows = st.query_map(params![id, h], |r| r.get(0))?;
+                Ok(rows.collect::<Result<_, _>>()?)
+            })
+            .unwrap_or_default();
+        if let Some(p) = known.into_iter().map(PathBuf::from).find(|p| p.is_file()) {
+            return Ok(Placed::Identical(p));
+        }
     }
 
     // Final location according to the destination's sorting rule.

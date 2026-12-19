@@ -6,17 +6,6 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path -Parent $PSScriptRoot
 
-function New-RoundRect([single]$x, [single]$y, [single]$w, [single]$h, [single]$r) {
-    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $d = 2 * $r
-    $p.AddArc($x, $y, $d, $d, 180, 90)
-    $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-    $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-    $p.CloseFigure()
-    return $p
-}
-
 function Color([string]$hex, [int]$alpha = 255) {
     $c = [System.Drawing.ColorTranslator]::FromHtml($hex)
     return [System.Drawing.Color]::FromArgb($alpha, $c.R, $c.G, $c.B)
@@ -31,25 +20,19 @@ function Save-Logo([int]$size, [string[]]$outs) {
     $s = $size / 256.0
     $g.ScaleTransform($s, $s)
 
-    $bg = New-RoundRect 8 8 240 240 56
-    $grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush ([System.Drawing.PointF]::new(8, 8)), ([System.Drawing.PointF]::new(248, 248)), (Color '#14b8a6'), (Color '#0e5fa8')
-    $g.FillPath($grad, $bg)
+    $teal = New-Object System.Drawing.Pen (Color '#008080'), 18
+    $teal.StartCap = 'Round'; $teal.EndCap = 'Round'
+    foreach ($i in 0..7) { $g.DrawArc($teal, 32, 32, 192, 192, ($i * 45 - 11), 22) }
+    $g.FillEllipse((New-Object System.Drawing.SolidBrush (Color '#008080')), 60, 60, 136, 136)
 
-    $white = New-Object System.Drawing.SolidBrush (Color '#ffffff')
-    $g.FillPath($white, (New-RoundRect 62 104 132 104 18))
-    $g.FillPath((New-Object System.Drawing.SolidBrush (Color '#0e5fa8' 217)), (New-RoundRect 80 126 96 14 7))
-    $g.FillPath((New-Object System.Drawing.SolidBrush (Color '#0e5fa8' 140)), (New-RoundRect 80 152 96 14 7))
-    $g.FillEllipse((New-Object System.Drawing.SolidBrush (Color '#14b8a6')), 84, 180, 12, 12)
-    $g.FillEllipse((New-Object System.Drawing.SolidBrush (Color '#14b8a6' 153)), 104, 180, 12, 12)
-
-    # Waves centred on (128, 100), from 230 to 310 degrees (same as logo.svg).
-    $g.FillEllipse($white, 119, 83, 18, 18)
-    $pen = New-Object System.Drawing.Pen (Color '#ffffff'), 11
-    $pen.StartCap = 'Round'; $pen.EndCap = 'Round'
-    $g.DrawArc($pen, 98, 70, 60, 60, 230, 80)
-    $pen2 = New-Object System.Drawing.Pen (Color '#ffffff' 204), 11
-    $pen2.StartCap = 'Round'; $pen2.EndCap = 'Round'
-    $g.DrawArc($pen2, 74, 46, 108, 108, 230, 80)
+    # "NAS", drawn as strokes so that it does not depend on an installed font.
+    $pen = New-Object System.Drawing.Pen (Color '#ffffff'), 10
+    $pen.StartCap = 'Round'; $pen.EndCap = 'Round'; $pen.LineJoin = 'Round'
+    function Points([single[]]$v) { $r = @(); for ($k = 0; $k -lt $v.Length; $k += 2) { $r += [System.Drawing.PointF]::new($v[$k], $v[$k + 1]) }; return , [System.Drawing.PointF[]]$r }
+    $g.DrawLines($pen, (Points 78, 147, 78, 109, 103, 147, 103, 109))
+    $g.DrawLines($pen, (Points 114, 147, 128, 109, 142, 147))
+    $g.DrawLine($pen, 119, 135, 137, 135)
+    $g.DrawBeziers($pen, (Points 177, 115, 174, 111, 170, 109, 165, 109, 158, 109, 153, 113, 153, 118.5, 153, 131, 178, 124.5, 178, 137, 178, 143, 172.5, 147, 165, 147, 159, 147, 154.5, 145, 152, 141))
     $g.Dispose()
     foreach ($o in $outs) {
         $full = Join-Path $root $o

@@ -3,6 +3,7 @@ import { Download, Save, Upload } from 'lucide-react'
 import { get, post, put, saveBlob, setCsrf } from '../api'
 import { setLang, t, Lang } from '../i18n'
 import { bytes, date } from '../format'
+import { CodeInput, isCode } from '../components/CodeInput'
 import { Card, confirmDialog, ErrorBox, Loading, Spinner, Switch, toast, toastError, useData } from '../components/ui'
 
 type S = Record<string, any>
@@ -132,6 +133,15 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             <span>{t('set.pendingTimeout')}</span>
             <input type="number" min={30} max={3600} value={s.pending_timeout_secs} onChange={(e) => set('pending_timeout_secs', Number(e.target.value))} />
           </label>
+          <div className="field full">
+            <Switch checked={s.convert_heic} onChange={(v) => set('convert_heic', v)} label={t('set.heic')} />
+            <small className="muted">{t('set.heic.help')}</small>
+          </div>
+          {s.convert_heic && (
+            <div className="field full">
+              <Switch checked={s.heic_keep_original} onChange={(v) => set('heic_keep_original', v)} label={t('set.heicKeep')} />
+            </div>
+          )}
         </div>
       </Card>
 
@@ -215,7 +225,7 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
             <input type="number" min={1} value={s.session_hours} onChange={(e) => set('session_hours', Number(e.target.value))} />
           </label>
         </div>
-        <PasswordForm />
+        <CodeForm />
       </Card>
 
       <div className="sticky-save">
@@ -229,14 +239,14 @@ export default function Settings({ onThemeChange }: { onThemeChange: (t: string)
   )
 }
 
-function PasswordForm() {
+function CodeForm() {
   const [cur, setCur] = useState('')
   const [nw, setNw] = useState('')
   const [nw2, setNw2] = useState('')
   const submit = async () => {
     try {
-      await post('/auth/password', { current: cur, new: nw })
-      toast(t('set.pwChanged'))
+      await post('/auth/code', { current: cur, new: nw })
+      toast(t('set.codeChanged'))
       setCsrf(null)
       setTimeout(() => window.location.reload(), 1200)
     } catch (e) {
@@ -245,23 +255,13 @@ function PasswordForm() {
   }
   return (
     <div className="form-grid">
-      <h4 className="full">{t('set.password')}</h4>
-      <label className="field">
-        <span>{t('set.currentPw')}</span>
-        <input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
-      </label>
-      <label className="field">
-        <span>{t('set.newPw')}</span>
-        <input type="password" value={nw} onChange={(e) => setNw(e.target.value)} autoComplete="new-password" />
-      </label>
-      <label className="field">
-        <span>{t('setup.password2')}</span>
-        <input type="password" value={nw2} onChange={(e) => setNw2(e.target.value)} autoComplete="new-password" />
-        {nw2 && nw !== nw2 && <small className="err-text">{t('setup.pwmismatch')}</small>}
-      </label>
+      <h4 className="full">{t('set.code')}</h4>
+      <CodeInput label={t('set.currentCode')} value={cur} onChange={setCur} />
+      <CodeInput label={t('login.newCode')} value={nw} onChange={setNw} isNew />
+      <CodeInput label={t('login.code2')} value={nw2} onChange={setNw2} isNew error={isCode(nw2) && nw !== nw2 ? t('login.codeMismatch') : null} />
       <div className="field">
-        <button disabled={!cur || nw.length < 8 || nw !== nw2} onClick={submit}>
-          {t('set.password')}
+        <button disabled={!isCode(cur) || !isCode(nw) || nw !== nw2} onClick={submit}>
+          {t('set.code')}
         </button>
       </div>
     </div>

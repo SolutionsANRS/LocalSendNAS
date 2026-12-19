@@ -10,6 +10,18 @@ Chaque version publiée doit donc avoir sa section `## [X.Y.Z]` avant de créer 
 
 ## [Non publié]
 
+## [1.1.0]
+
+### Ajouté
+- Conversion automatique des photos HEIC/HEIF reçues en JPG, à activer dans **Paramètres → Réception**. La date et les informations de prise de vue sont conservées. Une option permet de garder aussi le fichier HEIC original.
+
+### Modifié
+- L'interface d'administration s'ouvre avec un **code à 6 chiffres**, à la place de l'identifiant et du mot de passe. Après la mise à jour, l'ancien mot de passe est demandé une dernière fois pour choisir ce code.
+- Nouveau logo, dérivé de celui de LocalSend avec « NAS » au centre.
+
+### Corrigé
+- Accents illisibles dans les messages de la page Mises à jour.
+
 ## [1.0.2]
 
 ### Corrigé

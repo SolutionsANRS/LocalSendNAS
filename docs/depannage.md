@@ -38,7 +38,7 @@ Le message de LocalSend et l'historique des **Transferts** indiquent la cause :
 
 - Vérifiez que le paquet est **en cours d'exécution** dans le Centre de paquets. S'il s'arrête aussitôt, consultez `/var/packages/localsendnas/var/logs/service-output.log` (DSM 7) en SSH.
 - Si vous avez changé le port ou activé HTTPS, utilisez `http(s)://<ip>:<port>`.
-- Mot de passe oublié : voir [installation.md](installation.md#mot-de-passe-administrateur-oublié).
+- Code d'accès oublié : voir [installation.md](installation.md#code-daccès-oublié).
 
 ## Journaux
 

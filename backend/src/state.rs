@@ -20,6 +20,8 @@ pub struct AppState {
     pub updates: crate::updates::Updater,
     pub jobs: Arc<crate::jobs::Jobs>,
     pub auth: crate::web::auth::AuthState,
+    /// One HEIC conversion at a time.
+    pub heic: tokio::sync::Semaphore,
     pub started: Instant,
     pub demo: bool,
     maintenance: Mutex<Option<Instant>>,
@@ -50,6 +52,7 @@ impl AppState {
             updates: crate::updates::Updater::default(),
             jobs: Arc::new(crate::jobs::Jobs::default()),
             auth: crate::web::auth::AuthState::default(),
+            heic: tokio::sync::Semaphore::new(1),
             started: Instant::now(),
             demo,
             maintenance: Mutex::new(None),
